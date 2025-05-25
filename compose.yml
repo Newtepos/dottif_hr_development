@@ -1,0 +1,20 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+
+  db:
+    image: postgres
+    environment:
+      POSTGRES_USER: dottif
+      POSTGRES_PASSWORD: dottif
+    ports:
+      - "5432:5432"
+    volumes:
+      - dottif_data:/var/lib/postgresql/data
+
+volumes:
+  dottif_data:
