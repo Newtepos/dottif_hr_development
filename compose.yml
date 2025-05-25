@@ -5,7 +5,18 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
-
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && npx prisma generate && npm start"
+    develop:
+      watch:
+        - action: sync
+          path: ./
+          target: /app
+          ignore:
+            - node_modules/
+            - dist/
   db:
     image: postgres
     environment:
@@ -15,6 +26,15 @@ services:
       - "5432:5432"
     volumes:
       - dottif_data:/var/lib/postgresql/data
+    command: postgres -c listen_addresses='*'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dottif"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+networks:
+  prisma-network:
 
 volumes:
   dottif_data:
