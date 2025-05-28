@@ -1,14 +1,10 @@
-FROM node:20
+FROM node:20 AS base
 
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-
+FROM base AS backend
+COPY ./backend/package.json ./
 RUN npm install
-
-COPY . .
-
+COPY ./backend/ ./
 EXPOSE 3000
-
 CMD ["npm", "start"]
-
