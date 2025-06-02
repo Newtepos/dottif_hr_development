@@ -2,12 +2,16 @@ services:
   backend:
     build:
       context: .
+      target: backend
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
     depends_on:
       db:
         condition: service_healthy
+    # environment:
+    #   - DATABASE_URL=postgresql://dottif:dottif@db:5432/dottif
+    #   - NODE_ENV=development
     command: sh -c "npx prisma migrate deploy && npx prisma generate && npm start"
     develop:
       watch:
@@ -17,11 +21,29 @@ services:
           ignore:
             - backend/node_modules/
             - backend/dist/
+    # networks:
+    #   - prisma-network
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+    depends_on:
+      - backend
+    # networks:
+    #   - prisma-network
+
   db:
     image: postgres
     environment:
       POSTGRES_USER: dottif
       POSTGRES_PASSWORD: dottif
+      # POSTGRES_DB: dottif
     ports:
       - "5432:5432"
     volumes:
@@ -32,9 +54,13 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    # networks:
+      # - prisma-network
 
 networks:
   prisma-network:
+    # driver: bridge
 
 volumes:
   dottif_data:
+    # driver: local
