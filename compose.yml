@@ -17,7 +17,7 @@ services:
       watch:
         - action: sync
           path: ./backend
-          target: /app
+          target: /app/backend
           ignore:
             - backend/node_modules/
             - backend/dist/
@@ -30,11 +30,26 @@ services:
       target: frontend
       dockerfile: Dockerfile
     ports:
-      - "3001:3001"
+      - "5173:5173"
     environment:
-      - PORT=3001
+      - HOST=0.0.0.0
+      - PORT=5173
+      - VITE_API_URL=http://localhost:3000
+    volumes:
+      - ./frontend:/app/frontend
+      - /app/frontend/node_modules
     depends_on:
       - backend
+    networks:
+      - prisma-network
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend
+          target: /app/frontend
+          ignore:
+            - frontend/node_modules/
+            - backend/dist/
     # networks:
     #   - prisma-network
 
