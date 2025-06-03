@@ -22,6 +22,10 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   leaves    Leave[]
+  
+  // Employee relationships
+  employees     EmployeeRelation[] @relation("EmployeeToEmployer")
+  employers     EmployeeRelation[] @relation("EmployerToEmployee")
 }
 
 model Leave {
@@ -30,5 +34,19 @@ model Leave {
   user      User     @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model EmployeeRelation {
+  id        String   @id @default(uuid())
+  employeeId String
+  employerId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  employee User @relation("EmployeeToEmployer", fields: [employeeId], references: [id])
+  employer User @relation("EmployerToEmployee", fields: [employerId], references: [id])
+
+  @@unique([employeeId, employerId])
 }
 
