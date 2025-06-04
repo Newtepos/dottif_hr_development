@@ -3,7 +3,23 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 export const createLeave = async (req, res) => {
-  console.log(req.body);
+  const { leaveType, userId } = req.body;
+  const leave = await prisma.leaveRequest.create({
+    data: {
+      leaveType,
+      userId,
+    },
+  });
+  const employer = await prisma.user.findMany({
+    where: {
+      employees: {
+        some: {
+          employeeId: userId,
+        },
+      },
+    },
+  });
+  console.log(employer);
   // Test Send Email
   // await sendEmail("dottifdev2@gmail.com", "Test Email", "This is a test email");
   res.status(201).json({ message: "Leave" });

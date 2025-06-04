@@ -13,29 +13,41 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
-
-
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
   password  String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  leaves    Leave[]
+  leaves    LeaveRequest[]
   isActive  Boolean  @default(true)
   // Employee relationships
   employees     EmployeeRelation[] @relation("EmployeeToEmployer")
   employers     EmployeeRelation[] @relation("EmployerToEmployee")
 }
 
-model Leave {
+model LeaveRequest {
   id        String   @id @default(uuid())
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
+  leaveType LeaveType
+  leaveStatus LeaveStatus @default(PENDING)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
+enum LeaveType {
+  SICK
+  VACATION
+  PAID
+  UNPAID
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
 model EmployeeRelation {
   id        String   @id @default(uuid())
   employeeId Int

@@ -22,8 +22,8 @@ app.get("/", (req, res) => {
 
 app.use("/login", authRoutes);
 
-app.use("/leave", isAuth, leaveRoutes);
-app.use("/user", isAuth, userRoutes);
+app.use("/leave", leaveRoutes);
+app.use("/user", userRoutes);
 
 app.listen(process.env.PORT, () => {
   console.log(`Server is running on port ${process.env.PORT}`);
