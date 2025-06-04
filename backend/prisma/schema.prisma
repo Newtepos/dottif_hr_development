@@ -16,13 +16,13 @@ datasource db {
 
 
 model User {
-  id        String   @id @default(uuid())
+  id        Int      @id @default(autoincrement())
   email     String   @unique
   password  String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   leaves    Leave[]
-  
+  isActive  Boolean  @default(true)
   // Employee relationships
   employees     EmployeeRelation[] @relation("EmployeeToEmployer")
   employers     EmployeeRelation[] @relation("EmployerToEmployee")
@@ -30,7 +30,7 @@ model User {
 
 model Leave {
   id        String   @id @default(uuid())
-  userId    String
+  userId    Int
   user      User     @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -38,8 +38,8 @@ model Leave {
 
 model EmployeeRelation {
   id        String   @id @default(uuid())
-  employeeId String
-  employerId String
+  employeeId Int
+  employerId Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

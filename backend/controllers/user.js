@@ -12,6 +12,15 @@ export const createUser = async (req, res) => {
     res.status(201).json(user);
 };
 
+export const deleteUser = async (req, res) => {
+    const { id } = req.body;
+    const prisma = new PrismaClient();
+    const user = await prisma.user.delete({
+        where: { id: id }
+    });
+    res.status(200).json(user);
+}
+
 export const editUser = async (req, res) => {
     const { id, email, password, employerIds } = req.body;
     const prisma = new PrismaClient();

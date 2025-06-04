@@ -9,9 +9,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # environment:
-    #   - DATABASE_URL=postgresql://dottif:dottif@db:5432/dottif
-    #   - NODE_ENV=development
+    environment:
+      - DATABASE_URL=postgresql://dottif:dottif@db:5432/postgres?schema=public
+      - NODE_ENV=development
     command: sh -c "npx prisma migrate deploy && npx prisma generate && npm start"
     develop:
       watch:
