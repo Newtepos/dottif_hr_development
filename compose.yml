@@ -35,9 +35,6 @@ services:
       - HOST=0.0.0.0
       - PORT=5173
       - VITE_API_URL=http://localhost:3000
-    volumes:
-      - ./frontend:/app/frontend
-      - /app/frontend/node_modules
     depends_on:
       - backend
     networks:

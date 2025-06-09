@@ -3,15 +3,28 @@ import loginMain from '../assets/login-main.png';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import logo from '../assets/logo.avif';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axiosInstance from '@/utils/axios';
 
 const Login = () => {
+    const navigate = useNavigate();
     const [email, setEmail] = useState<string>(''); 
     const [password, setPassword] = useState<string>('');
 
-    const handleLogin: React.MouseEventHandler<HTMLButtonElement> = (e) => {
+    useEffect(() => {
+        const isHasToken = document.cookie.includes('token');
+        if (isHasToken) navigate('/main');
+    }, [navigate]);
+
+    const handleLogin: React.MouseEventHandler<HTMLButtonElement> = async (e) => {
         e.preventDefault();
-        console.log(email, password);
+        try {
+            await axiosInstance.post('/login', { email, password });
+            navigate('/main');
+        } catch (error) {
+            console.log(error);
+        }
     }
     
   return (
