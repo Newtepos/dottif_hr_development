@@ -13,7 +13,7 @@ const Login = () => {
     const [password, setPassword] = useState<string>('');
 
     useEffect(() => {
-        const isHasToken = document.cookie.includes('token');
+        const isHasToken : boolean = document.cookie.includes('token');
         if (isHasToken) navigate('/main');
     }, [navigate]);
 
