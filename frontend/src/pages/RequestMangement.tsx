@@ -1,5 +1,5 @@
 import loginBackground from '../assets/login-background.png';
-import RequestForm from '../components/request-form';
+import RequestForm from '../components/RequestForm';
 
 const RequestMangement = () => {
     return (

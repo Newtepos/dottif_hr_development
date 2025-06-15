@@ -11,3 +11,7 @@ html, body, #app, #app>div {
 body {
   font-family: 'Montserrat', sans-serif;
 }
+
+.request-form {
+  background: linear-gradient(70deg, rgba(191, 191, 191, 0.2) 57.72%, rgba(238, 238, 238, 0.2) 57.72%), #FFFFFF;
+}
