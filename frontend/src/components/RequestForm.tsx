@@ -86,8 +86,8 @@ const RequestForm = () => {
                     <TabSelector tab={activeTab} tabMenu={tabMenu} setActiveTab={setActiveTab} />
                 </div>
                 <div className="mt-6">
-                    { activeTab === 'Leave' && <LeaveForm form={form} onChange={handleChange} /> }
-                    { activeTab === 'Shift Change' && <ShiftChangeForm formSchema={formSchema} formField={formMenu} /> }
+                    { activeTab === 'Shift Change' && <LeaveForm form={form} onChange={handleChange} /> }
+                    { activeTab === 'Leave' && <ShiftChangeForm formField={formMenu} /> }
                 </div>
             </div>
             <div className="bottom-wrapper">

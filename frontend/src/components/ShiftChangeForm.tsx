@@ -35,7 +35,7 @@ const renderFormField = (formItem: formItem, form: any) => {
                     <FormControl>
                         <div className="max-w-[170px] w-full">
                             {formItem.type === 'select' && (
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value as string}>
                                     <SelectTrigger className={`text-xs w-full bg-white ${errors[formItem.label] ? 'border-red-500' : ''}`}>
                                         <SelectValue placeholder="Select a project" />
                                     </SelectTrigger>
@@ -84,7 +84,14 @@ const renderFormField = (formItem: formItem, form: any) => {
 }
 
 
-const ShiftChangeForm = ({ formSchema, formField }: { formSchema: FormSchema, formField: formItem[] }) => {
+const ShiftChangeForm = ({ formField }: { formField: formItem[] }) => {
+    const formSchemaObject: Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }> = formField.reduce((acc, field) => {
+        if (field.schema) acc[field.label] = field.schema;
+        return acc;
+    }, {} as Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }>)
+
+    const formSchema = z.object(formSchemaObject)
+
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
     })
