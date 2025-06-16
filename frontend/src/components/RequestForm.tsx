@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import TabSelector from './TabSelector';
 import LeaveForm from './LeaveForm';
+import type { DateRange } from "react-day-picker";
+
 
 const RequestForm = () => {
     type tabMenuType = 'Leave' | 'Shift Change';
@@ -9,39 +11,71 @@ const RequestForm = () => {
 
     type formItem = {
         label: string;
-        value: string | number | boolean;
+        value: string | number | boolean | DateRange | undefined | Date;
         type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
         menu?: string[];
+        disabled?: boolean;
+        isError?: boolean;
+        canBeEmpty?: boolean;
     };
     type form = formItem[];
     
     const formMenu : form = [
-        { label: 'Leave Type', value: '', type: 'select', menu: ['Vacation Leave', 'Sick Leave', 'Other Leave'] },
-        { label: 'Date Type', value: '', type: 'radio', menu: ['Day', 'Half Day'] },
-        { label: 'Leave Session', value: '', type: 'select', menu: ['First Half', 'Second Half', 'Full Day'] },
-        { label: 'Remarks', value: '', type: 'textarea' },
+        { label: 'Leave Type', value: '', type: 'select', menu: ['Vacation Leave', 'Sick Leave', 'Other Leave'], disabled: false, isError: false, canBeEmpty: false },
+        { label: 'Leave Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false },
+        { label: 'Date Type', value: 'Day', type: 'radio', menu: ['Day', 'Half Day'], disabled: false, isError: false, canBeEmpty: false },
+        { label: 'Leave Session', value: '', type: 'select', menu: ['First Half', 'Second Half', 'Full Day'], disabled: false, isError: false, canBeEmpty: false },
+        { label: 'Remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true },
     ];
 
     const [form, setForm] = useState<form>(formMenu);
 
-    const handleSubmit = () => {
-        console.log(form);
+    const handleChange = (label: string, value: string | number | boolean | DateRange | undefined | Date) => {
+        const newForm = form.map(f => f.label === label ? { ...f, value, isError: false } : f);
+        if (label === 'Date Type') {
+            const LeaveSession = newForm.find(f => f.label === 'Leave Session');
+            if (value === 'Day') {
+                if (LeaveSession) {
+                    LeaveSession.value = 'Full Day';
+                    LeaveSession.disabled = true;
+                }
+            } else {
+                if (LeaveSession) {
+                    LeaveSession.value = 'First Half';
+                    LeaveSession.disabled = false;
+                }
+            }
+        }
+           
+        setForm(newForm);
+    }
+
+    const onSubmit = () => {
+        const newForm = form.map(e => {
+            if ((e.value === '' || e.value === null || e.value === undefined) && !e.canBeEmpty) {
+                return { ...e, isError: true }
+            }
+            return e;
+        })
+        const isFormValid = newForm.every(e => !e.isError);
+        if (!isFormValid) console.log('error');
+        setForm(newForm);
     }
 
     return (
-        <div className="request-form w-[288px] h-[520px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
+        <div className="request-form w-[320px] h-[520px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
             <div className="top-wrapper">
                 <div className="request-form-title text-[#174C3D] text-[22px] font-bold">Request Form</div>
                 <div className="mt-2">
                     <TabSelector tab={activeTab} tabMenu={tabMenu} setActiveTab={setActiveTab} />
                 </div>
-                <div className="mt-3">
-                    { activeTab === 'Leave' && <LeaveForm form={form} setForm={setForm} /> }
+                <div className="mt-6">
+                    { activeTab === 'Leave' && <LeaveForm form={form} onChange={handleChange} /> }
                     { activeTab === 'Shift Change' && <div>Shift</div> }
                 </div>
             </div>
             <div className="bottom-wrapper">
-                <button className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer" onClick={handleSubmit}>Submit</button>
+                <button className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer" onClick={onSubmit}>Submit</button>
             </div>
         </div>
     )
