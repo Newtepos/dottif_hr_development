@@ -8,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import type { DateRange } from "react-day-picker"
-import { Fragment } from "react/jsx-runtime"
 
 type formItem = {
     label: string;
@@ -30,14 +29,14 @@ const renderFormField = (formItem: formItem, form: any) => {
             control={form.control}
             name={formItem.label}
             key={formItem.label}
-            render={({ field }) => (
+            render={({ field, formState: { errors } }) => (
                 <FormItem className="flex flex-row justify-between items-center mb-0">
                     <FormLabel className="text-xs font-bold">{formItem.label}</FormLabel>
                     <FormControl>
-                        <div className="w-[170px]">
+                        <div className="max-w-[170px] w-full">
                             {formItem.type === 'select' && (
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <SelectTrigger className={`text-xs w-full bg-white`}>
+                                    <SelectTrigger className={`text-xs w-full bg-white ${errors[formItem.label] ? 'border-red-500' : ''}`}>
                                         <SelectValue placeholder="Select a project" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -72,12 +71,12 @@ const renderFormField = (formItem: formItem, form: any) => {
                             {formItem.type === 'date' && (
                                 <SelectCalendar
                                     value={field.value as DateRange | undefined}
-                                    onChange={(value) => { field.onChange(value || new Date()) }}
+                                    onChange={(value) => { field.onChange(value || new Date())}}
                                 />
                             )}
                         </div>
                     </FormControl>
-                    <FormMessage />
+                    {/* <FormMessage /> */}
                 </FormItem>
             )}
         />

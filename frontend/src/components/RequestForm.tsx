@@ -27,8 +27,11 @@ const RequestForm = () => {
 
     const formMenu : form = [
         { label: 'Leave Type', value: '', type: 'select', menu: ['Vacation Leave', 'Sick Leave', 'Other Leave'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['Vacation Leave', 'Sick Leave', 'Other Leave'], { required_error: 'Leave Type is required' }) },
-        { label: 'Leave Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false },
-        { label: 'Date Type', value: 'Day', type: 'radio', menu: ['Day', 'Half Day'], disabled: false, isError: false, canBeEmpty: false },
+        { label: 'Leave Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
+            from: z.date(),
+            to: z.date()
+        }) },
+        { label: 'Date Type', value: 'Day', type: 'radio', menu: ['Day', 'Half Day'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['Day', 'Half Day'], { required_error: 'Date Type is required' }) },
         { label: 'Leave Session', value: '', type: 'select', menu: ['First Half', 'Second Half', 'Full Day'], disabled: false, isError: false, canBeEmpty: false },
         { label: 'Remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true },
     ];
