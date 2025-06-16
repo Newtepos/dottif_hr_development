@@ -32,8 +32,8 @@ const RequestForm = () => {
             to: z.date()
         }) },
         { label: 'Date Type', value: 'Day', type: 'radio', menu: ['Day', 'Half Day'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['Day', 'Half Day'], { required_error: 'Date Type is required' }) },
-        { label: 'Leave Session', value: '', type: 'select', menu: ['First Half', 'Second Half', 'Full Day'], disabled: false, isError: false, canBeEmpty: false },
-        { label: 'Remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true },
+        { label: 'Leave Session', value: '', type: 'select', menu: ['First Half', 'Second Half', 'Full Day'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['First Half', 'Second Half', 'Full Day'], { required_error: 'Leave Session is required' }) },
+        { label: 'Remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true, schema: z.string().optional() },
     ];
 
     const formSchemaObject: Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }> = formMenu.reduce((acc, field) => {
