@@ -1,7 +1,20 @@
 import { useState } from 'react';
 import TabSelector from './TabSelector';
 import LeaveForm from './LeaveForm';
+import ShiftChangeForm from './ShiftChangeForm';
 import type { DateRange } from "react-day-picker";
+
+
+type formItem = {
+    label: string;
+    value: string | number | boolean | DateRange | undefined | Date;
+    type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
+    menu?: string[];
+    disabled?: boolean;
+    isError?: boolean;
+    canBeEmpty?: boolean;
+};
+type form = formItem[];
 
 
 const RequestForm = () => {
@@ -9,17 +22,7 @@ const RequestForm = () => {
     const tabMenu : tabMenuType[] = ['Leave', 'Shift Change'];
     const [activeTab, setActiveTab] = useState<tabMenuType>('Leave');
 
-    type formItem = {
-        label: string;
-        value: string | number | boolean | DateRange | undefined | Date;
-        type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
-        menu?: string[];
-        disabled?: boolean;
-        isError?: boolean;
-        canBeEmpty?: boolean;
-    };
-    type form = formItem[];
-    
+
     const formMenu : form = [
         { label: 'Leave Type', value: '', type: 'select', menu: ['Vacation Leave', 'Sick Leave', 'Other Leave'], disabled: false, isError: false, canBeEmpty: false },
         { label: 'Leave Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false },
@@ -71,7 +74,7 @@ const RequestForm = () => {
                 </div>
                 <div className="mt-6">
                     { activeTab === 'Leave' && <LeaveForm form={form} onChange={handleChange} /> }
-                    { activeTab === 'Shift Change' && <div>Shift</div> }
+                    { activeTab === 'Shift Change' && <ShiftChangeForm /> }
                 </div>
             </div>
             <div className="bottom-wrapper">
