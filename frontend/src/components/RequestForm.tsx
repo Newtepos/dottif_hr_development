@@ -3,6 +3,7 @@ import TabSelector from './TabSelector';
 import LeaveForm from './LeaveForm';
 import ShiftChangeForm from './ShiftChangeForm';
 import type { DateRange } from "react-day-picker";
+import { z } from 'zod';
 
 
 type formItem = {
@@ -13,6 +14,7 @@ type formItem = {
     disabled?: boolean;
     isError?: boolean;
     canBeEmpty?: boolean;
+    schema?: z.ZodType<any, any, any> & { _def: { typeName: string } };
 };
 type form = formItem[];
 
@@ -24,12 +26,20 @@ const RequestForm = () => {
 
 
     const formMenu : form = [
-        { label: 'Leave Type', value: '', type: 'select', menu: ['Vacation Leave', 'Sick Leave', 'Other Leave'], disabled: false, isError: false, canBeEmpty: false },
+        { label: 'Leave Type', value: '', type: 'select', menu: ['Vacation Leave', 'Sick Leave', 'Other Leave'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['Vacation Leave', 'Sick Leave', 'Other Leave'], { required_error: 'Leave Type is required' }) },
         { label: 'Leave Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false },
         { label: 'Date Type', value: 'Day', type: 'radio', menu: ['Day', 'Half Day'], disabled: false, isError: false, canBeEmpty: false },
         { label: 'Leave Session', value: '', type: 'select', menu: ['First Half', 'Second Half', 'Full Day'], disabled: false, isError: false, canBeEmpty: false },
         { label: 'Remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true },
     ];
+
+    const formSchemaObject: Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }> = formMenu.reduce((acc, field) => {
+        if (field.schema) acc[field.label] = field.schema;
+        return acc;
+    }, {} as Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }>)
+
+    const formSchema = z.object(formSchemaObject)
+
 
     const [form, setForm] = useState<form>(formMenu);
 
@@ -74,11 +84,11 @@ const RequestForm = () => {
                 </div>
                 <div className="mt-6">
                     { activeTab === 'Leave' && <LeaveForm form={form} onChange={handleChange} /> }
-                    { activeTab === 'Shift Change' && <ShiftChangeForm /> }
+                    { activeTab === 'Shift Change' && <ShiftChangeForm formSchema={formSchema} formField={formMenu} /> }
                 </div>
             </div>
             <div className="bottom-wrapper">
-                <button className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer" onClick={onSubmit}>Submit</button>
+                <button type="submit" form="shift-change-form" className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer">Submit</button>
             </div>
         </div>
     )
