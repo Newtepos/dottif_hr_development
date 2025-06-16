@@ -3,15 +3,21 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
+import { useEffect } from "react";
 
 interface SelectCalendarProps {
-    value?: DateRange;
+    value?: DateRange | undefined;
     onChange?: (value: DateRange | undefined) => void;
     isError?: boolean;
+    className?: string;
 }
 
-const SelectCalendar = ({ value, onChange, isError }: SelectCalendarProps) => {
+const SelectCalendar = ({ value, onChange, isError, className }: SelectCalendarProps) => {
     const [dateRange, setDateRange] = useState<DateRange | undefined>(value);
+
+    useEffect(() => {
+        setDateRange(value);
+    }, [value]);
 
     const handleSelect = (range: DateRange | undefined) => {
         setDateRange(range);
@@ -27,7 +33,7 @@ const SelectCalendar = ({ value, onChange, isError }: SelectCalendarProps) => {
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button variant="outline" className={`w-full text-xs ${isError ? 'border-red-500' : ''}`}>
+                <Button variant="outline" className={`w-full text-xs ${isError ? 'border-red-500' : ''} ${className}`}>
                     {formatDateRange(dateRange)}
                 </Button>
             </PopoverTrigger>

@@ -1,6 +1,4 @@
 import { z } from "zod"
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import SelectCalendar from "@/components/ui/select-calendar";
@@ -20,8 +18,6 @@ type formItem = {
     schema?: z.ZodType<any, any, any> & { _def: { typeName: string } };
 };
 
-type FormSchema = z.ZodType<any, any, any> & { _def: { typeName: string } }
-
 
 const renderFormField = (formItem: formItem, form: any) => {
     return (
@@ -35,7 +31,7 @@ const renderFormField = (formItem: formItem, form: any) => {
                     <FormControl>
                         <div className="max-w-[170px] w-full">
                             {formItem.type === 'select' && (
-                                <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value as string}>
+                                <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value as string} disabled={formItem.disabled}>
                                     <SelectTrigger className={`text-xs w-full bg-white ${errors[formItem.label] ? 'border-red-500' : ''}`}>
                                         <SelectValue placeholder="Select a project" />
                                     </SelectTrigger>
@@ -52,7 +48,7 @@ const renderFormField = (formItem: formItem, form: any) => {
                                 >
                                     {formItem.menu?.map((menuItem) => (
                                         <div key={menuItem} className="flex flex-row gap-2 items-center">
-                                            <RadioGroupItem value={menuItem} className="text-xs cursor-pointer" id={menuItem}/>
+                                            <RadioGroupItem value={menuItem} className={`text-xs cursor-pointer ${errors[formItem.label] ? 'border-red-500' : ''}`} id={menuItem}/>
                                             <Label htmlFor={menuItem} className="text-xs cursor-pointer">{menuItem}</Label>
                                         </div>
                                     ))}
@@ -70,13 +66,13 @@ const renderFormField = (formItem: formItem, form: any) => {
                             )}
                             {formItem.type === 'date' && (
                                 <SelectCalendar
+                                    className={`w-full ${errors[formItem.label] ? 'border-red-500' : ''}`}
                                     value={field.value as DateRange | undefined}
-                                    onChange={(value) => { field.onChange(value || new Date())}}
+                                    onChange={(value) => { field.onChange(value)}}
                                 />
                             )}
                         </div>
                     </FormControl>
-                    {/* <FormMessage /> */}
                 </FormItem>
             )}
         />
@@ -84,21 +80,7 @@ const renderFormField = (formItem: formItem, form: any) => {
 }
 
 
-const ShiftChangeForm = ({ formField }: { formField: formItem[] }) => {
-    const formSchemaObject: Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }> = formField.reduce((acc, field) => {
-        if (field.schema) acc[field.label] = field.schema;
-        return acc;
-    }, {} as Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }>)
-
-    const formSchema = z.object(formSchemaObject)
-
-    const form = useForm<z.infer<typeof formSchema>>({
-        resolver: zodResolver(formSchema),
-    })
-
-    const onSubmit = (data: z.infer<typeof formSchema>) => {
-        console.log(data)
-    }
+const ShiftChangeForm = ({ form, formField, onSubmit }: { form: any, formField: formItem[], onSubmit: (data: z.infer<typeof form.formSchema>) => void }) => {
 
     return (
         <Form {...form}>
