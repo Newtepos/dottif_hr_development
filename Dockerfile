@@ -15,7 +15,10 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 FROM base AS backend
 WORKDIR /app/backend
 COPY ./backend/package.json ./
+COPY ./backend/tsconfig.json ./
+COPY ./backend/src ./src
+COPY ./backend/prisma ./prisma
 RUN npm install
-COPY ./backend/ ./
+RUN npm run postinstall
 EXPOSE 3000
-CMD ["npm", "start"]
+CMD ["npm", "run", "dev"]

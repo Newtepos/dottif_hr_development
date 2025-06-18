@@ -12,7 +12,8 @@ services:
     environment:
       - DATABASE_URL=postgresql://dottif:dottif@db:5432/postgres?schema=public
       - NODE_ENV=development
-    command: sh -c "npx prisma migrate deploy && npx prisma generate && npm start"
+      - PORT=3000
+    command: sh -c "npx prisma migrate deploy && npx prisma generate && npm run dev"
     develop:
       watch:
         - action: sync
