@@ -2,12 +2,12 @@
   "name": "dottif-hr-project",
   "version": "1.0.0",
   "description": "dottif co for making leave request",
-  "main": "index.js",
+  "main": "dist/index.js",
   "type": "module",
   "scripts": {
-    "start": "nodemon --legacy-watch --watch controllers --watch routes --watch models ./src/index.js",
+    "start": "nodemon --legacy-watch --watch controllers --watch routes --watch models index.js",
     "postinstall": "tsc",
-    "dev": "ts-node-dev --respawn --transpile-only ./src/index.ts",
+    "dev": "tsx watch ./src/index.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
     "db:deploy": "npx prisma migrate deploy && npx prisma generate"
   },
@@ -15,6 +15,7 @@
   "license": "ISC",
   "dependencies": {
     "@prisma/client": "^6.8.2",
+    "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
     "@types/node": "^24.0.3",
     "cookie-parser": "^1.4.7",
@@ -28,6 +29,8 @@
     "typescript": "^5.8.3"
   },
   "devDependencies": {
-    "prisma": "^6.8.2"
+    "@types/dotenv": "^8.2.3",
+    "prisma": "^6.8.2",
+    "tsx": "^4.20.3"
   }
 }

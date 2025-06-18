@@ -27,6 +27,7 @@ export const createLeave = async (req, res) => {
 
 export const getLeaves = async (req, res) => {
   const user = await prisma.user.findMany();
-  res.status(200).json(user);
+  // res.status(200).json(user);
+  res.status(200).json({ message: "Leave" });
 };
 

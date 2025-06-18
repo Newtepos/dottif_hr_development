@@ -1,0 +1,31 @@
+// import './utills/loadEnv';
+import express from "express";
+import bodyParser from "body-parser";
+import leaveRoutes from "./routes/leave";
+import userRoutes from "./routes/user";
+import authRoutes from "./routes/auth";
+import cookieParser from 'cookie-parser';
+const app = express();
+app.use(bodyParser.json());
+app.use(cookieParser());
+const corsMiddleware = (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
+    res.setHeader('Access-Control-Allow-Methods', 'OPTIONS, GET, POST, PUT, PATCH, DELETE');
+    res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    if (req.method === 'OPTIONS') {
+        res.sendStatus(200);
+        return;
+    }
+    next();
+};
+app.use(corsMiddleware);
+app.get("/", (req, res) => {
+    res.send("Hello World");
+});
+app.use("/login", authRoutes);
+app.use("/leave", leaveRoutes);
+app.use("/user", userRoutes);
+app.listen(process.env.PORT, () => {
+    console.log(`Server is running on port ${process.env.PORT}`);
+});
