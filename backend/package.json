@@ -5,7 +5,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "start": "nodemon --legacy-watch --watch controllers --watch routes --watch models index.js",
+    "start": "nodemon --legacy-watch --watch controllers --watch routes --watch models ./src/index.js",
+    "postinstall": "tsc",
+    "dev": "ts-node-dev --respawn --transpile-only ./src/index.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
     "db:deploy": "npx prisma migrate deploy && npx prisma generate"
   },
@@ -13,12 +15,17 @@
   "license": "ISC",
   "dependencies": {
     "@prisma/client": "^6.8.2",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^7.0.3",
-    "nodemon": "^3.1.10"
+    "nodemon": "^3.1.10",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.8.3"
   },
   "devDependencies": {
     "prisma": "^6.8.2"

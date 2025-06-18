@@ -1,10 +1,10 @@
-import './utills/loadEnv.js';
+import './src/utills/loadEnv.js';
 import express from "express";
-import leaveRoutes from "./routes/leave.js";
-import userRoutes from "./routes/user.js";
+import leaveRoutes from "./src/routes/leave.js";
+import userRoutes from "./src/routes/user.js";
 import bodyParser from "body-parser";
-import authRoutes from "./routes/auth.js";
-import { isAuth } from "./middleware/is-auth.js";
+import authRoutes from "./src/routes/auth.js";
+import { isAuth } from "./src/middleware/is-auth.js";
 import cookieParser from 'cookie-parser';
 const app = express();
 
