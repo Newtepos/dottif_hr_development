@@ -13,6 +13,7 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
@@ -20,7 +21,9 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   leaves    LeaveRequest[]
+  leaveBalances LeaveBalance[]
   isActive  Boolean  @default(true)
+  roles     Roles[]
   // Employee relationships
   employees     EmployeeRelation[] @relation("EmployeeToEmployer")
   employers     EmployeeRelation[] @relation("EmployerToEmployee")
@@ -32,15 +35,32 @@ model LeaveRequest {
   user      User     @relation(fields: [userId], references: [id])
   leaveType LeaveType
   leaveStatus LeaveStatus @default(PENDING)
+  startDate DateTime
+  endDate   DateTime
+  daysRequested Int
+  reason    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
+model LeaveBalance {
+  id        String   @id @default(uuid())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  leaveType LeaveType
+  totalDays Int      @default(0)  // Total allocated days for this leave type
+  usedDays  Int      @default(0)  // Days already used
+  remainingDays Int   @default(0) // Calculated field: totalDays - usedDays
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, leaveType]) // Each user can have only one balance record per leave type
+}
+
 enum LeaveType {
-  SICK
   VACATION
-  PAID
-  UNPAID
+  MEDICAL
+  BUSINESS
 }
 
 enum LeaveStatus {
@@ -48,6 +68,7 @@ enum LeaveStatus {
   APPROVED
   REJECTED
 }
+
 model EmployeeRelation {
   id        String   @id @default(uuid())
   employeeId Int
@@ -60,5 +81,24 @@ model EmployeeRelation {
   employer User @relation("EmployerToEmployee", fields: [employerId], references: [id])
 
   @@unique([employeeId, employerId])
+}
+
+model Roles {
+  id        String   @id @default(uuid())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  role      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  permissions Permissions[]
+}
+
+model Permissions {
+  id        String   @id @default(uuid())
+  roleId    String
+  role      Roles    @relation(fields: [roleId], references: [id])
+  permission String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 

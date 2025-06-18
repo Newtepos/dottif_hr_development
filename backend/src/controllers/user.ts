@@ -1,5 +1,48 @@
 import { PrismaClient } from "@prisma/client";
 
+const initAllLeaveBalance = async (userId: number, prisma?: PrismaClient) => {
+    const client = prisma || new PrismaClient();
+    
+    const leaveTypes = [
+        { type: "VACATION" as const, totalDays: 10 },
+        { type: "MEDICAL" as const, totalDays: 10 },
+        { type: "BUSINESS" as const, totalDays: 10 }
+    ] as const;
+
+    try {
+        const leaveBalances = await client.leaveBalance.createMany({
+            data: leaveTypes.map(({ type, totalDays }) => ({
+                userId: userId,
+                leaveType: type,
+                totalDays: totalDays,
+                usedDays: 0,
+                remainingDays: totalDays,
+            })),
+            skipDuplicates: true, // Prevent duplicate entries if function is called multiple times
+        });
+
+        // Return the created records (createMany doesn't return the actual records)
+        const createdBalances = await client.leaveBalance.findMany({
+            where: {
+                userId: userId,
+                leaveType: {
+                    in: leaveTypes.map(lt => lt.type)
+                }
+            }
+        });
+
+        return createdBalances;
+    } catch (error) {
+        console.error('Error initializing leave balances:', error);
+        throw new Error(`Failed to initialize leave balances for user ${userId}: ${error.message}`);
+    } finally {
+        // Only disconnect if we created our own client instance
+        if (!prisma) {
+            await client.$disconnect();
+        }
+    }
+};
+
 export const createUser = async (req, res) => {
     const { email, password } = req.body;
     const prisma = new PrismaClient();
@@ -9,6 +52,7 @@ export const createUser = async (req, res) => {
             password,
         },
     });
+    await initAllLeaveBalance(user.id, prisma);
     res.status(201).json(user);
 };
 

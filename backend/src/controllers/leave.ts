@@ -3,11 +3,15 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 export const createLeave = async (req, res) => {
-  const { leaveType, userId } = req.body;
+  const { leaveType, userId, startDate, endDate, daysRequested, reason } = req.body;
   const leave = await prisma.leaveRequest.create({
     data: {
       leaveType,
       userId,
+      startDate,
+      endDate,
+      daysRequested,
+      reason,
     },
   });
   const employer = await prisma.user.findMany({
