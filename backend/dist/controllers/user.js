@@ -1,3 +1,4 @@
+"use strict";
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -7,10 +8,12 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-import { PrismaClient } from "@prisma/client";
-export const createUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.editUser = exports.deleteUser = exports.createUser = void 0;
+const client_1 = require("@prisma/client");
+const createUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { email, password } = req.body;
-    const prisma = new PrismaClient();
+    const prisma = new client_1.PrismaClient();
     const user = yield prisma.user.create({
         data: {
             email,
@@ -19,17 +22,19 @@ export const createUser = (req, res) => __awaiter(void 0, void 0, void 0, functi
     });
     res.status(201).json(user);
 });
-export const deleteUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+exports.createUser = createUser;
+const deleteUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { id } = req.body;
-    const prisma = new PrismaClient();
+    const prisma = new client_1.PrismaClient();
     const user = yield prisma.user.delete({
         where: { id: id }
     });
     res.status(200).json(user);
 });
-export const editUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+exports.deleteUser = deleteUser;
+const editUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { id, email, password, employerIds } = req.body;
-    const prisma = new PrismaClient();
+    const prisma = new client_1.PrismaClient();
     try {
         // First, delete all existing employer relationships
         if (employerIds) {
@@ -65,3 +70,4 @@ export const editUser = (req, res) => __awaiter(void 0, void 0, void 0, function
         res.status(400).json({ error: error.message });
     }
 });
+exports.editUser = editUser;

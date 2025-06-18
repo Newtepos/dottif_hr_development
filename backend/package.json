@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "dottif co for making leave request",
   "main": "dist/index.js",
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
     "start": "nodemon --legacy-watch --watch controllers --watch routes --watch models index.js",
     "postinstall": "tsc",

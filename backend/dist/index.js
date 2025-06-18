@@ -1,13 +1,18 @@
-// import './utills/loadEnv';
-import express from "express";
-import bodyParser from "body-parser";
-import leaveRoutes from "./routes/leave";
-import userRoutes from "./routes/user";
-import authRoutes from "./routes/auth";
-import cookieParser from 'cookie-parser';
-const app = express();
-app.use(bodyParser.json());
-app.use(cookieParser());
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+require("./utills/loadEnv.js");
+const express_1 = __importDefault(require("express"));
+const body_parser_1 = __importDefault(require("body-parser"));
+const leave_1 = __importDefault(require("./routes/leave"));
+const user_1 = __importDefault(require("./routes/user"));
+const auth_1 = __importDefault(require("./routes/auth"));
+const cookie_parser_1 = __importDefault(require("cookie-parser"));
+const app = (0, express_1.default)();
+app.use(body_parser_1.default.json());
+app.use((0, cookie_parser_1.default)());
 const corsMiddleware = (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
     res.setHeader('Access-Control-Allow-Methods', 'OPTIONS, GET, POST, PUT, PATCH, DELETE');
@@ -23,9 +28,9 @@ app.use(corsMiddleware);
 app.get("/", (req, res) => {
     res.send("Hello World");
 });
-app.use("/login", authRoutes);
-app.use("/leave", leaveRoutes);
-app.use("/user", userRoutes);
+app.use("/login", auth_1.default);
+app.use("/leave", leave_1.default);
+app.use("/user", user_1.default);
 app.listen(process.env.PORT, () => {
     console.log(`Server is running on port ${process.env.PORT}`);
 });
