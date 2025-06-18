@@ -23,10 +23,9 @@ model User {
   leaves    LeaveRequest[]
   leaveBalances LeaveBalance[]
   isActive  Boolean  @default(true)
-  roles     Roles[]
-  // Employee relationships
   employees     EmployeeRelation[] @relation("EmployeeToEmployer")
   employers     EmployeeRelation[] @relation("EmployerToEmployee")
+  userRoles UserRoles[]
 }
 
 model LeaveRequest {
@@ -83,22 +82,49 @@ model EmployeeRelation {
   @@unique([employeeId, employerId])
 }
 
-model Roles {
+model UserRoles {
   id        String   @id @default(uuid())
   userId    Int
+  roleId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id])
+  role      Roles    @relation(fields: [roleId], references: [id])
+}
+
+model Roles {
+  id        String   @id @default(uuid())
   role      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  permissions Permissions[]
+  rolePermissions RolePermissions[]
+  userRoles UserRoles[]
 }
 
 model Permissions {
   id        String   @id @default(uuid())
-  roleId    String
-  role      Roles    @relation(fields: [roleId], references: [id])
-  permission String
+  name      String   @unique
+  description String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  rolePermissions RolePermissions[]
 }
+
+model RolePermissions {
+  id        String   @id @default(uuid())
+  roleId    String
+  permissionId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  role      Roles    @relation(fields: [roleId], references: [id])
+  permission Permissions @relation(fields: [permissionId], references: [id])
+  
+  @@unique([roleId, permissionId]) // Prevent duplicate role-permission combinations
+}
+
+
+
+
+
+
 
