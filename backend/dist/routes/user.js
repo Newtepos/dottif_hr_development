@@ -9,4 +9,5 @@ const router = express_1.default.Router();
 router.post("/", user_1.createUser);
 router.put("/", user_1.editUser);
 router.delete("/", user_1.deleteUser);
+router.put("/detail/:id", user_1.editUserDetails);
 exports.default = router;

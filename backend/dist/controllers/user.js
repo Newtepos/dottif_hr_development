@@ -9,7 +9,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.editUser = exports.deleteUser = exports.createUser = void 0;
+exports.editUserDetails = exports.editUser = exports.deleteUser = exports.createUser = void 0;
 const client_1 = require("@prisma/client");
 const createUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { email, password } = req.body;
@@ -18,6 +18,15 @@ const createUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () 
         data: {
             email,
             password,
+        },
+    });
+    yield prisma.userDetails.create({
+        data: {
+            userId: user.id,
+            name: null,
+            phone: null,
+            address: null,
+            position: null,
         },
     });
     res.status(201).json(user);
@@ -71,3 +80,14 @@ const editUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     }
 });
 exports.editUser = editUser;
+const editUserDetails = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const id = req.params.id;
+    const { name, phone, address, position } = req.body;
+    const prisma = new client_1.PrismaClient();
+    const userDetails = yield prisma.userDetails.update({
+        where: { userId: id },
+        data: { name, phone, address, position },
+    });
+    res.status(200).json(userDetails);
+});
+exports.editUserDetails = editUserDetails;

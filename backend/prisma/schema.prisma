@@ -20,23 +20,36 @@ model User {
   password  String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  leaves    LeaveRequest[]
-  leaveBalances LeaveBalance[]
-  isActive  Boolean  @default(true)
   employees     EmployeeRelation[] @relation("EmployeeToEmployer")
   employers     EmployeeRelation[] @relation("EmployerToEmployee")
   userRoles UserRoles[]
+  userDetails UserDetails?
+  leaveBalances LeaveBalance[]
+  leaveRequests LeaveRequest[]
+}
+model UserDetails {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int      @unique
+  name      String?
+  phone     String?
+  address   String?
+  position  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model LeaveRequest {
   id        Int   @id @default(autoincrement())
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
-  leaveType LeaveType
-  leaveStatus LeaveStatus @default(PENDING)
+  leaveTypeId Int
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
+  status LeaveStatus @default(PENDING)
   startDate DateTime
   endDate   DateTime
-  daysRequested Int
+  daysRequested Float
   reason    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -46,20 +59,23 @@ model LeaveBalance {
   id        Int   @id @default(autoincrement())
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
-  leaveType LeaveType
-  totalDays Int      @default(0)  // Total allocated days for this leave type
-  usedDays  Int      @default(0)  // Days already used
-  remainingDays Int   @default(0) // Calculated field: totalDays - usedDays
+  totalDays Int      @default(0)
+  usedDays  Int      @default(0)  
+  remainingDays Int   @default(0) 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@unique([userId, leaveType]) // Each user can have only one balance record per leave type
+  leaveTypeId Int
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
 }
 
-enum LeaveType {
-  VACATION
-  MEDICAL
-  BUSINESS
+model LeaveType {
+  id        Int   @id @default(autoincrement())
+  name      String @unique
+  baseDays  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  leaveBalances LeaveBalance[]
+  leaveRequests LeaveRequest[]
 }
 
 enum LeaveStatus {
@@ -67,7 +83,6 @@ enum LeaveStatus {
   APPROVED
   REJECTED
 }
-
 model EmployeeRelation {
   id        Int   @id @default(autoincrement())
   employeeId Int
@@ -119,7 +134,7 @@ model RolePermissions {
   role      Roles    @relation(fields: [roleId], references: [id])
   permission Permissions @relation(fields: [permissionId], references: [id])
   
-  @@unique([roleId, permissionId]) // Prevent duplicate role-permission combinations
+  @@unique([roleId, permissionId])
 }
 
 

@@ -1,59 +1,104 @@
 import { PrismaClient } from "@prisma/client";
 
-const initAllLeaveBalance = async (userId: number, prisma?: PrismaClient) => {
-    const client = prisma || new PrismaClient();
-    
-    const leaveTypes = [
-        { type: "VACATION" as const, totalDays: 10 },
-        { type: "MEDICAL" as const, totalDays: 10 },
-        { type: "BUSINESS" as const, totalDays: 10 }
-    ] as const;
-
-    try {
-        const leaveBalances = await client.leaveBalance.createMany({
-            data: leaveTypes.map(({ type, totalDays }) => ({
-                userId: userId,
-                leaveType: type,
-                totalDays: totalDays,
-                usedDays: 0,
-                remainingDays: totalDays,
-            })),
-            skipDuplicates: true, // Prevent duplicate entries if function is called multiple times
-        });
-
-        // Return the created records (createMany doesn't return the actual records)
-        const createdBalances = await client.leaveBalance.findMany({
-            where: {
-                userId: userId,
-                leaveType: {
-                    in: leaveTypes.map(lt => lt.type)
-                }
-            }
-        });
-
-        return createdBalances;
-    } catch (error) {
-        console.error('Error initializing leave balances:', error);
-        throw new Error(`Failed to initialize leave balances for user ${userId}: ${error.message}`);
-    } finally {
-        // Only disconnect if we created our own client instance
-        if (!prisma) {
-            await client.$disconnect();
-        }
-    }
-};
-
 export const createUser = async (req, res) => {
     const { email, password } = req.body;
     const prisma = new PrismaClient();
-    const user = await prisma.user.create({
-        data: {
-            email,
-            password,
-        },
-    });
-    await initAllLeaveBalance(user.id, prisma);
-    res.status(201).json(user);
+    
+    try {
+        const result = await prisma.$transaction(async (tx) => {
+            let user;
+            try {
+                user = await tx.user.create({
+                    data: {
+                        email,
+                        password,
+                    },
+                });
+            } catch (error) {
+                if (error.code === 'P2002') { // Unique constraint violation
+                    throw new Error("User with this email already exists");
+                }
+                throw new Error("Failed to create user");
+            }
+
+            try {
+                await tx.userDetails.create({
+                    data: {
+                        userId: user.id,
+                        name: null,
+                        phone: null,
+                        address: null,
+                        position: null,
+                    },
+                });
+            } catch (error) {
+                if (error.code === 'P2002') { // Unique constraint violation
+                    throw new Error("User details already exist for this user");
+                }
+                throw new Error("Failed to create user details");
+            }
+
+            try {
+                const allLeaveTypes = await tx.leaveType.findMany();
+                
+                if (allLeaveTypes.length === 0) {
+                    throw new Error("No leave types found in the system");
+                }
+
+                const leaveBalancePromises = allLeaveTypes.map(leaveType =>
+                    tx.leaveBalance.create({
+                        data: {
+                            userId: user.id,
+                            leaveTypeId: leaveType.id,
+                            totalDays: leaveType.baseDays,
+                        },
+                    })
+                );
+
+                await Promise.all(leaveBalancePromises);
+            } catch (error) {
+                if (error.message === "No leave types found in the system") {
+                    throw error;
+                }
+                if (error.code === 'P2002') { // Unique constraint violation
+                    throw new Error("Leave balance already exists for this user");
+                }
+                throw new Error("Failed to create leave balances");
+            }
+
+            return user;
+        });
+
+        res.status(201).json({
+            success: true,
+            message: "User created successfully",
+            data: result
+        });
+
+    } catch (error) {
+        console.error('Error creating user:', error);
+        
+        if (error.message.includes("already exists") || error.message.includes("already exist")) {
+            return res.status(409).json({ 
+                success: false,
+                message: error.message 
+            });
+        }
+        
+        if (error.message === "No leave types found in the system") {
+            return res.status(500).json({ 
+                success: false,
+                message: "System configuration error: No leave types configured" 
+            });
+        }
+        return res.status(500).json({ 
+            success: false,
+            message: "Failed to create user. Please try again." 
+        });
+        
+    } finally  {
+        await prisma.$disconnect();
+    }
 };
 
 export const deleteUser = async (req, res) => {
@@ -109,3 +154,15 @@ export const editUser = async (req, res) => {
         res.status(400).json({ error: error.message });
     }
 };
+
+
+export const editUserDetails = async (req, res) => {
+    const id = req.params.id;
+    const { name, phone, address, position } = req.body;
+    const prisma = new PrismaClient();
+    const userDetails = await prisma.userDetails.update({
+        where: { userId: id },
+        data: { name, phone, address, position },
+    });
+    res.status(200).json(userDetails);
+}

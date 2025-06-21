@@ -5,7 +5,9 @@ import leaveRoutes from "./routes/leave";
 import userRoutes from "./routes/user";
 import authRoutes from "./routes/auth";
 import permissionRoutes from "./routes/permission";
-import { isAuth } from "./middleware/is-auth.js";
+import roleRoutes from "./routes/roles";
+import { initLeaveTypes } from "./utills/init-db";
+// import { isAuth } from "./middleware/is-auth.js";
 import cookieParser from 'cookie-parser';
 const app = express();
 
@@ -30,10 +32,12 @@ app.get("/", (req, res) => {
 });
 
 app.use("/login", authRoutes);
-
 app.use("/leave", leaveRoutes);
 app.use("/user", userRoutes);
 app.use("/permission", permissionRoutes);
+app.use("/roles", roleRoutes);
+
+initLeaveTypes();
 
 app.listen(process.env.PORT, () => {
   console.log(`Server is running on port ${process.env.PORT}`);

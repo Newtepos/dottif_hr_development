@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import jwt from 'jsonwebtoken';
 
-export const login = async (req, res) => {
+export const login = async (req, res, next) => {
     const { email, password } = req.body; 
     const prisma = new PrismaClient();
     const user = await prisma.user.findUnique({

@@ -9,6 +9,9 @@ const body_parser_1 = __importDefault(require("body-parser"));
 const leave_1 = __importDefault(require("./routes/leave"));
 const user_1 = __importDefault(require("./routes/user"));
 const auth_1 = __importDefault(require("./routes/auth"));
+const permission_1 = __importDefault(require("./routes/permission"));
+const roles_1 = __importDefault(require("./routes/roles"));
+// import { isAuth } from "./middleware/is-auth.js";
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
 const app = (0, express_1.default)();
 app.use(body_parser_1.default.json());
@@ -31,6 +34,8 @@ app.get("/", (req, res) => {
 app.use("/login", auth_1.default);
 app.use("/leave", leave_1.default);
 app.use("/user", user_1.default);
+app.use("/permission", permission_1.default);
+app.use("/roles", roles_1.default);
 app.listen(process.env.PORT, () => {
     console.log(`Server is running on port ${process.env.PORT}`);
 });
