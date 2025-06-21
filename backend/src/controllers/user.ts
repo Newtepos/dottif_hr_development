@@ -110,59 +110,56 @@ export const deleteUser = async (req, res) => {
     res.status(200).json(user);
 }
 
-export const editUser = async (req, res) => {
-    const { id, email, password, employerIds } = req.body;
-    const prisma = new PrismaClient();
-    
-    try {
-        // First, delete all existing employer relationships
-        if (employerIds) {
-            await prisma.employeeRelation.deleteMany({
-                where: {
-                    employeeId: id
-                }
-            });
-        }
-
-        const user = await prisma.user.update({
-            where: { id: id },
-            data: {
-                ...(email && { email }),
-                ...(password && { password }),
-                // Create new employer relationships
-                ...(employerIds && employerIds.length > 0 && {
-                    employees: {
-                        create: employerIds.map(employerId => ({
-                            employer: {
-                                connect: { id: employerId }
-                            }
-                        }))
-                    }
-                })
-            },
-            include: {
-                employees: {
-                    include: {
-                        employer: true
-                    }
-                }
-            }
-        });
-        res.status(200).json(user);
-    } catch (error) {
-        console.error('Error updating user:', error);
-        res.status(400).json({ error: error.message });
+export const editUserInfo = async (req, res) => {
+    const response = {
+        user: null,
+        userDetails: null,
+        employeeRelation: null,
     }
-};
-
-
-export const editUserDetails = async (req, res) => {
-    const id = req.params.id;
-    const { name, phone, address, position } = req.body;
+    const userId = parseInt(req.params.id);
+    const userDetails = {
+        name: req.body.name,
+        phone: req.body.phone,
+        address: req.body.address,
+        position: req.body.position,
+    }
+    if (!req.body.hasOwnProperty("name")) delete userDetails.name;
+    if (!req.body.hasOwnProperty("phone")) delete userDetails.phone;
+    if (!req.body.hasOwnProperty("address")) delete userDetails.address;
+    if (!req.body.hasOwnProperty("position")) delete userDetails.position;
+    
     const prisma = new PrismaClient();
-    const userDetails = await prisma.userDetails.update({
-        where: { userId: id },
-        data: { name, phone, address, position },
-    });
-    res.status(200).json(userDetails);
+    if (Object.keys(userDetails).length !== 0) {
+        const userDetailsResult = await prisma.userDetails.update({
+            where: { userId: userId },
+            data: userDetails,
+        });
+        response.userDetails = userDetailsResult;
+    } 
+
+
+    if (req.body.hasOwnProperty("password")) {
+        const userPassword = req.body.password;
+        const userResult = await prisma.user.update({
+            where: { id: userId },
+            data: { password: userPassword },
+        });
+        response.user = userResult;
+    }
+    const employeeRelation = {
+        employeeId: userId,
+        employerId: req.body.employerId,
+    }
+    if (!req.body.hasOwnProperty("employerId")) delete employeeRelation.employerId;
+
+    if (Object.keys(employeeRelation).length !== 0) {
+        const upsertEmployeeRelation = await prisma.employeeRelation.upsert({
+            where: { employeeId_employerId: { employeeId: userId, employerId: req.body.employerId } },
+            update: employeeRelation,
+            create: employeeRelation,
+        });
+        response.employeeRelation = upsertEmployeeRelation;
+
+        res.status(200).json(response);
+    }
 }
