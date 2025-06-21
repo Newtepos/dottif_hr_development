@@ -29,7 +29,7 @@ model User {
 }
 
 model LeaveRequest {
-  id        String   @id @default(uuid())
+  id        Int   @id @default(autoincrement())
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
   leaveType LeaveType
@@ -43,7 +43,7 @@ model LeaveRequest {
 }
 
 model LeaveBalance {
-  id        String   @id @default(uuid())
+  id        Int   @id @default(autoincrement())
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
   leaveType LeaveType
@@ -69,7 +69,7 @@ enum LeaveStatus {
 }
 
 model EmployeeRelation {
-  id        String   @id @default(uuid())
+  id        Int   @id @default(autoincrement())
   employeeId Int
   employerId Int
   createdAt DateTime @default(now())
@@ -83,9 +83,9 @@ model EmployeeRelation {
 }
 
 model UserRoles {
-  id        String   @id @default(uuid())
+  id        Int   @id @default(autoincrement())
   userId    Int
-  roleId    String
+  roleId    Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id])
@@ -93,7 +93,7 @@ model UserRoles {
 }
 
 model Roles {
-  id        String   @id @default(uuid())
+  id        Int   @id @default(autoincrement())
   role      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -102,7 +102,7 @@ model Roles {
 }
 
 model Permissions {
-  id        String   @id @default(uuid())
+  id        Int   @id @default(autoincrement())
   name      String   @unique
   description String?
   createdAt DateTime @default(now())
@@ -111,9 +111,9 @@ model Permissions {
 }
 
 model RolePermissions {
-  id        String   @id @default(uuid())
-  roleId    String
-  permissionId String
+  id        Int   @id @default(autoincrement())
+  roleId    Int
+  permissionId Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   role      Roles    @relation(fields: [roleId], references: [id])
