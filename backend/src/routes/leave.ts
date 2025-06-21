@@ -1,8 +1,8 @@
 import express from "express";
-import { createLeave, getLeaves  } from "../controllers/leave";
+import { createLeaveRequest, getLeaves  } from "../controllers/leave";
 const router = express.Router();
 
-router.post("/", createLeave);
+router.post("/", createLeaveRequest);
 router.get("/", getLeaves);
 
 export default router;

@@ -5,6 +5,7 @@ import leaveRoutes from "./routes/leave";
 import userRoutes from "./routes/user";
 import authRoutes from "./routes/auth";
 import permissionRoutes from "./routes/permission";
+import leaveRequestRoutes from "./routes/leave-request";
 import roleRoutes from "./routes/roles";
 import { initLeaveTypes } from "./utills/init-db";
 // import { isAuth } from "./middleware/is-auth.js";
@@ -36,6 +37,7 @@ app.use("/leave", leaveRoutes);
 app.use("/user", userRoutes);
 app.use("/permission", permissionRoutes);
 app.use("/roles", roleRoutes);
+app.use("/leave-request", leaveRequestRoutes);
 
 initLeaveTypes();
 
