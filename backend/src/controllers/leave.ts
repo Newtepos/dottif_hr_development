@@ -44,10 +44,16 @@ export const createLeaveRequest = async (req, res) => {
 export const updateLeaveRequestStatus = async (req, res) => {
   const leaveRequestId = parseInt(req.params.id);
   const status = req.body.status;
-  const leaveRequest = await prisma.leaveRequest.update({
-    where: { id: leaveRequestId },
-    data: { status: status },
-  })
+  let leaveRequest;
+  try {
+    leaveRequest = await prisma.leaveRequest.update({
+      where: { id: leaveRequestId, status: "PENDING" },
+      data: { status: status },
+    })
+  } catch (error) {
+    res.status(500).json({ message: error.meta.cause });
+  }
+
   if (status === "REJECTED") {
     const currentLeaveBalance = await prisma.leaveBalance.findFirst({
       where: { userId: leaveRequest.userId, leaveTypeId: leaveRequest.leaveTypeId },
