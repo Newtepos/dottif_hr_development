@@ -6,6 +6,7 @@ import type { DateRange } from "react-day-picker";
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useStore } from '@/store';
 
 
 type formItem = {
@@ -39,6 +40,8 @@ const RequestForm = () => {
     const dateTypeOption = [{ id: 1, name: 'Day' }, { id: 2, name: 'Half Day' }];
     const leaveSessionOption = [{ id: 1, name: 'First Half' }, { id: 2, name: 'Second Half' }, { id: 3, name: 'Full Day' }];
     const tabMenu : tabMenuType[] = ['Leave', 'Shift Change'];
+
+    const { userDetails } = useStore();
 
 
     const LeaveFormMenu : form = [
@@ -93,6 +96,9 @@ const RequestForm = () => {
 
     useEffect(() => {
         const dateType = LeaveForm.watch("Date Type");
+        
+        if (!dateType) return;
+        
         const isDay = dateType == 1
         const formMenu = currentFormMenu.map(e => {
             if (e.label === "Leave Session") {
@@ -101,7 +107,7 @@ const RequestForm = () => {
             return e
         })
         setCurrentFormMenu(formMenu)
-        LeaveForm.setValue("Leave Session", isDay ? 3 : null)
+        LeaveForm.setValue("Leave Session", isDay ? "3" : null)
     }, [LeaveForm.watch("Date Type")]);
 
     useEffect(() => {
@@ -114,14 +120,26 @@ const RequestForm = () => {
         }
     }, [activeTab])
     
-    const onSubmit = (data: z.infer<typeof formSchema>) => {
+    const onSubmit = async (data: z.infer<typeof formSchema>) => {
         const currentFormMenu = activeTab === 'Leave' ? LeaveFormMenu : ShiftChangeFormMenu;
         const defaultValues = currentFormMenu.reduce((acc, field) => {
                 acc[field.label] = field.value;
                 return acc;
             }, {} as Record<string, any>);
-            LeaveForm.reset(defaultValues);
-        console.log(data);
+        const isSameData = data["Leave Date"].from.getTime() === data["Leave Date"].to.getTime();
+        const daysRequested = isSameData ? 1 : (data["Leave Date"].to.getTime() - data["Leave Date"].from.getTime()) / (1000 * 60 * 60 * 24) + 1;
+        const payload = {
+            userId: userDetails?.userId,
+            startDate: data["Leave Date"].from,
+            endDate: data["Leave Date"].to,
+            daysRequested: daysRequested,
+            leaveTypeId: parseInt(data["Leave Type"]),
+            dateType: parseInt(data["Date Type"]),
+            leaveSession: parseInt(data["Leave Session"]),
+            remarks: data["Remarks"],
+        }
+        await axiosInstance.post("/leave", payload);
+        LeaveForm.reset(defaultValues);
 
     }
 

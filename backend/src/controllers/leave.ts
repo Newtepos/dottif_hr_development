@@ -27,8 +27,8 @@ export const createLeaveRequest = async (req, res) => {
     })
 
     if (currentLeaveBalance) {
-      const newLeaveBalance = currentLeaveBalance.totalDays - daysRequested;
       const newUsedDays = currentLeaveBalance.usedDays + daysRequested;
+      const newLeaveBalance = currentLeaveBalance.totalDays - newUsedDays;
       const leaveBalanceResult = await prisma.leaveBalance.update({
         where: { id: currentLeaveBalance.id },
         data: { usedDays: newUsedDays, remainingDays: newLeaveBalance },
