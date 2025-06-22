@@ -10,7 +10,9 @@ const leave_1 = __importDefault(require("./routes/leave"));
 const user_1 = __importDefault(require("./routes/user"));
 const auth_1 = __importDefault(require("./routes/auth"));
 const permission_1 = __importDefault(require("./routes/permission"));
+const leave_request_1 = __importDefault(require("./routes/leave-request"));
 const roles_1 = __importDefault(require("./routes/roles"));
+const init_db_1 = require("./utills/init-db");
 // import { isAuth } from "./middleware/is-auth.js";
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
 const app = (0, express_1.default)();
@@ -36,6 +38,8 @@ app.use("/leave", leave_1.default);
 app.use("/user", user_1.default);
 app.use("/permission", permission_1.default);
 app.use("/roles", roles_1.default);
+app.use("/leave-request", leave_request_1.default);
+(0, init_db_1.initLeaveTypes)();
 app.listen(process.env.PORT, () => {
     console.log(`Server is running on port ${process.env.PORT}`);
 });

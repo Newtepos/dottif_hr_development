@@ -25,7 +25,15 @@ const login = (req, res, next) => __awaiter(void 0, void 0, void 0, function* ()
         return res.status(401).json({ message: "Invalid email or password" });
     if (user.password !== password)
         return res.status(401).json({ message: "Invalid email or password" });
-    const token = jsonwebtoken_1.default.sign({ userId: user.id, expireDate: new Date(Date.now() + 3600000) }, process.env.JWT_SECRET, { expiresIn: '1h' }, { algorithm: 'HS256' });
+    const userDetails = yield prisma.userDetails.findUnique({
+        where: { userId: user.id }
+    });
+    const tokenPayload = {
+        userId: user.id,
+        name: userDetails === null || userDetails === void 0 ? void 0 : userDetails.name,
+        email: user.email,
+    };
+    const token = jsonwebtoken_1.default.sign(tokenPayload, process.env.JWT_SECRET, { expiresIn: '1h', algorithm: 'HS256' });
     res.cookie('token', token, {
         httpOnly: false,
         secure: true,

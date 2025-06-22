@@ -9,27 +9,98 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.editUserDetails = exports.editUser = exports.deleteUser = exports.createUser = void 0;
+exports.editUserInfo = exports.deleteUser = exports.createUser = void 0;
 const client_1 = require("@prisma/client");
 const createUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { email, password } = req.body;
     const prisma = new client_1.PrismaClient();
-    const user = yield prisma.user.create({
-        data: {
-            email,
-            password,
-        },
-    });
-    yield prisma.userDetails.create({
-        data: {
-            userId: user.id,
-            name: null,
-            phone: null,
-            address: null,
-            position: null,
-        },
-    });
-    res.status(201).json(user);
+    try {
+        const result = yield prisma.$transaction((tx) => __awaiter(void 0, void 0, void 0, function* () {
+            let user;
+            try {
+                user = yield tx.user.create({
+                    data: {
+                        email,
+                        password,
+                    },
+                });
+            }
+            catch (error) {
+                if (error.code === 'P2002') { // Unique constraint violation
+                    throw new Error("User with this email already exists");
+                }
+                throw new Error("Failed to create user");
+            }
+            try {
+                yield tx.userDetails.create({
+                    data: {
+                        userId: user.id,
+                        name: null,
+                        phone: null,
+                        address: null,
+                        position: null,
+                    },
+                });
+            }
+            catch (error) {
+                if (error.code === 'P2002') { // Unique constraint violation
+                    throw new Error("User details already exist for this user");
+                }
+                throw new Error("Failed to create user details");
+            }
+            try {
+                const allLeaveTypes = yield tx.leaveType.findMany();
+                if (allLeaveTypes.length === 0) {
+                    throw new Error("No leave types found in the system");
+                }
+                const leaveBalancePromises = allLeaveTypes.map(leaveType => tx.leaveBalance.create({
+                    data: {
+                        userId: user.id,
+                        leaveTypeId: leaveType.id,
+                        totalDays: leaveType.baseDays,
+                    },
+                }));
+                yield Promise.all(leaveBalancePromises);
+            }
+            catch (error) {
+                if (error.message === "No leave types found in the system") {
+                    throw error;
+                }
+                if (error.code === 'P2002') { // Unique constraint violation
+                    throw new Error("Leave balance already exists for this user");
+                }
+                throw new Error("Failed to create leave balances");
+            }
+            return user;
+        }));
+        res.status(201).json({
+            success: true,
+            message: "User created successfully",
+            data: result
+        });
+    }
+    catch (error) {
+        console.error('Error creating user:', error);
+        if (error.message.includes("already exists") || error.message.includes("already exist")) {
+            return res.status(409).json({
+                success: false,
+                message: error.message
+            });
+        }
+        if (error.message === "No leave types found in the system") {
+            return res.status(500).json({
+                success: false,
+                message: "System configuration error: No leave types configured"
+            });
+        }
+        return res.status(500).json({
+            success: false,
+            message: "Failed to create user. Please try again."
+        });
+    }
+    finally {
+        yield prisma.$disconnect();
+    }
 });
 exports.createUser = createUser;
 const deleteUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -41,53 +112,57 @@ const deleteUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () 
     res.status(200).json(user);
 });
 exports.deleteUser = deleteUser;
-const editUser = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { id, email, password, employerIds } = req.body;
+const editUserInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const response = {
+        user: null,
+        userDetails: null,
+        employeeRelation: null,
+    };
+    const userId = parseInt(req.params.id);
+    const userDetails = {
+        name: req.body.name,
+        phone: req.body.phone,
+        address: req.body.address,
+        position: req.body.position,
+    };
+    if (!req.body.hasOwnProperty("name"))
+        delete userDetails.name;
+    if (!req.body.hasOwnProperty("phone"))
+        delete userDetails.phone;
+    if (!req.body.hasOwnProperty("address"))
+        delete userDetails.address;
+    if (!req.body.hasOwnProperty("position"))
+        delete userDetails.position;
     const prisma = new client_1.PrismaClient();
-    try {
-        // First, delete all existing employer relationships
-        if (employerIds) {
-            yield prisma.employeeRelation.deleteMany({
-                where: {
-                    employeeId: id
-                }
-            });
-        }
-        const user = yield prisma.user.update({
-            where: { id: id },
-            data: Object.assign(Object.assign(Object.assign({}, (email && { email })), (password && { password })), (employerIds && employerIds.length > 0 && {
-                employees: {
-                    create: employerIds.map(employerId => ({
-                        employer: {
-                            connect: { id: employerId }
-                        }
-                    }))
-                }
-            })),
-            include: {
-                employees: {
-                    include: {
-                        employer: true
-                    }
-                }
-            }
+    if (Object.keys(userDetails).length !== 0) {
+        const userDetailsResult = yield prisma.userDetails.update({
+            where: { userId: userId },
+            data: userDetails,
         });
-        res.status(200).json(user);
+        response.userDetails = userDetailsResult;
     }
-    catch (error) {
-        console.error('Error updating user:', error);
-        res.status(400).json({ error: error.message });
+    if (req.body.hasOwnProperty("password")) {
+        const userPassword = req.body.password;
+        const userResult = yield prisma.user.update({
+            where: { id: userId },
+            data: { password: userPassword },
+        });
+        response.user = userResult;
+    }
+    const employeeRelation = {
+        employeeId: userId,
+        employerId: req.body.employerId,
+    };
+    if (!req.body.hasOwnProperty("employerId"))
+        delete employeeRelation.employerId;
+    if (Object.keys(employeeRelation).length !== 0) {
+        const upsertEmployeeRelation = yield prisma.employeeRelation.upsert({
+            where: { employeeId_employerId: { employeeId: userId, employerId: req.body.employerId } },
+            update: employeeRelation,
+            create: employeeRelation,
+        });
+        response.employeeRelation = upsertEmployeeRelation;
+        res.status(200).json(response);
     }
 });
-exports.editUser = editUser;
-const editUserDetails = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const id = req.params.id;
-    const { name, phone, address, position } = req.body;
-    const prisma = new client_1.PrismaClient();
-    const userDetails = yield prisma.userDetails.update({
-        where: { userId: id },
-        data: { name, phone, address, position },
-    });
-    res.status(200).json(userDetails);
-});
-exports.editUserDetails = editUserDetails;
+exports.editUserInfo = editUserInfo;
