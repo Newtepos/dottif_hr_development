@@ -5,25 +5,37 @@ import { Button } from '@/components/ui/button';
 import logo from '../assets/logo.avif';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axiosInstance from '@/utils/axios';
+import { login, isAuthenticated } from '@/utils/auth';
+import { useStore } from '@/store';
 
 const Login = () => {
     const navigate = useNavigate();
     const [email, setEmail] = useState<string>(''); 
     const [password, setPassword] = useState<string>('');
+    const [isLoading, setIsLoading] = useState<boolean>(false);
+    const [error, setError] = useState<string>('');
+    const { isAuthenticated: storeIsAuthenticated } = useStore();
 
     useEffect(() => {
-        const isHasToken : boolean = document.cookie.includes('token');
-        if (isHasToken) navigate('/main');
-    }, [navigate]);
+        // If user is already authenticated, redirect to main page
+        if (storeIsAuthenticated || isAuthenticated()) {
+            navigate('/main');
+        }
+    }, [navigate, storeIsAuthenticated]);
 
     const handleLogin: React.MouseEventHandler<HTMLButtonElement> = async (e) => {
         e.preventDefault();
+        setIsLoading(true);
+        setError('');
+        
         try {
-            await axiosInstance.post('/login', { email, password });
+            await login(email, password);
             navigate('/main');
-        } catch (error) {
-            console.log(error);
+        } catch (error: any) {
+            console.error('Login error:', error);
+            setError(error.response?.data?.message || 'Login failed. Please try again.');
+        } finally {
+            setIsLoading(false);
         }
     }
     
@@ -41,16 +53,39 @@ const Login = () => {
                 </div>
                 <div className="separator border-t-2 border-[#919191] mt-[16px]"></div>
                 <div className="text-2xl font-bold text-[#2F2F2F] mt-[41px]">Sign in</div>
+                {error && (
+                    <div className="error-message bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded mt-4">
+                        {error}
+                    </div>
+                )}
                 <div className="email-wrapper flex flex-col gap-2 mt-[20px]">
                     <div className="text-[#2F2F2F] text-[12px] font-bold">Email Account</div>
-                    <Input type="email" placeholder="Please enter your email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    <Input 
+                        type="email" 
+                        placeholder="Please enter your email" 
+                        value={email} 
+                        onChange={(e) => setEmail(e.target.value)}
+                        disabled={isLoading}
+                    />
                 </div>
                 <div className="password-wrapper flex flex-col gap-2 mt-[18px]">
                     <div className="text-[#2F2F2F] text-[12px] font-bold">Password</div>
-                    <Input type="password" placeholder="Please enter your password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                    <Input 
+                        type="password" 
+                        placeholder="Please enter your password" 
+                        value={password} 
+                        onChange={(e) => setPassword(e.target.value)}
+                        disabled={isLoading}
+                    />
                 </div>
                 <div className="forgot-password text-[#59554D] text-[12px] mt-[10px] underline">Forgot Password?</div>
-                <Button className="w-full mt-[30px] bg-[#F6F1E8] text-[#3F3A31] font-bold text-[16px] h-[50px] rounded-[12px] hover:text-white cursor-pointer" onClick={handleLogin}>Login</Button>
+                <Button 
+                    className="w-full mt-[30px] bg-[#F6F1E8] text-[#3F3A31] font-bold text-[16px] h-[50px] rounded-[12px] hover:text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" 
+                    onClick={handleLogin}
+                    disabled={isLoading || !email || !password}
+                >
+                    {isLoading ? 'Logging in...' : 'Login'}
+                </Button>
             </div>
         </div>
     </div>
