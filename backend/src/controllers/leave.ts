@@ -1,5 +1,7 @@
 import { sendEmail } from "../utills/email.js";
 import { PrismaClient } from "@prisma/client";
+import fs from 'fs';
+import path from 'path';
 const prisma = new PrismaClient();
 
 export const createLeaveRequest = async (req, res) => {
@@ -8,13 +10,37 @@ export const createLeaveRequest = async (req, res) => {
   const leaveTypeId = parseInt(req.body.leaveTypeId);
   const daysRequested = parseInt(req.body.daysRequested);
 
+  // Handle file upload
+  let attachmentPath = null;
+  let attachmentOriginalName = null;
+  
+  if (req.file) {
+    // Create uploads directory if it doesn't exist
+    const uploadsDir = path.join(process.cwd(), 'uploads');
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+    
+    // Generate unique filename
+    const fileExtension = path.extname(req.file.originalname);
+    const fileName = `leave_${userId}_${Date.now()}${fileExtension}`;
+    attachmentPath = path.join(uploadsDir, fileName);
+    attachmentOriginalName = req.file.originalname;
+    
+    // Save file to disk
+    fs.writeFileSync(attachmentPath, req.file.buffer);
+  }
+
   const leaveRequest = {
     userId: userId,
     leaveTypeId: leaveTypeId,
     startDate: req.body.startDate,
     endDate: req.body.endDate,
     daysRequested: daysRequested,
+    attachmentPath: attachmentPath,
+    attachmentOriginalName: attachmentOriginalName,
   }
+  
   try {
     // Create Leave Transaction
     const leaveRequestResult = await prisma.leaveRequest.create({
@@ -33,9 +59,24 @@ export const createLeaveRequest = async (req, res) => {
         where: { id: currentLeaveBalance.id },
         data: { usedDays: newUsedDays, remainingDays: newLeaveBalance },
       });
-      res.status(201).json({ message: "Leave Request Created", leaveRequest: leaveBalanceResult });
+      res.status(201).json({ 
+        message: "Leave Request Created", 
+        leaveRequest: {
+          ...leaveRequestResult,
+          leaveBalance: leaveBalanceResult
+        }
+      });
+    } else {
+      res.status(201).json({ 
+        message: "Leave Request Created", 
+        leaveRequest: leaveRequestResult
+      });
     }
   } catch (error) {
+    // Clean up uploaded file if database operation fails
+    if (attachmentPath && fs.existsSync(attachmentPath)) {
+      fs.unlinkSync(attachmentPath);
+    }
     console.log(error)
     res.status(500).json({ message: "Internal Server Error" });
   }
@@ -78,5 +119,28 @@ export const getLeaveTypeList = async (req, res) => {
 
 export const getLeaves = async (req, res) => {
   res.status(200).json({ message: "Leave" });
+};
+
+export const downloadAttachment = async (req, res) => {
+  try {
+    const leaveRequestId = parseInt(req.params.id);
+    const leaveRequest = await prisma.leaveRequest.findUnique({
+      where: { id: leaveRequestId },
+      select: { attachmentPath: true, attachmentOriginalName: true }
+    });
+
+    if (!leaveRequest || !leaveRequest.attachmentPath) {
+      return res.status(404).json({ message: "File not found" });
+    }
+
+    if (!fs.existsSync(leaveRequest.attachmentPath)) {
+      return res.status(404).json({ message: "File not found on server" });
+    }
+
+    res.download(leaveRequest.attachmentPath, leaveRequest.attachmentOriginalName || 'attachment');
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
 };
 

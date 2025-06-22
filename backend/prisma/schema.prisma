@@ -51,6 +51,8 @@ model LeaveRequest {
   endDate   DateTime
   daysRequested Float
   reason    String?
+  attachmentPath String?
+  attachmentOriginalName String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

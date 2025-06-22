@@ -5,7 +5,7 @@ export type formItem = {
     name: string;
     label: string;
     value: string | number | boolean | DateRange | undefined | Date;
-    type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
+    type: 'date' | 'text' | 'textarea' | 'select' | 'radio' | 'file';
     menu?: { id: number, name: string }[];
     disabled?: boolean;
     isError?: boolean;

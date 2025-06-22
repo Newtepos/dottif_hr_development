@@ -39,6 +39,7 @@ const RequestForm = () => {
         { label: 'Date Type', name: 'dateType', value: '', type: 'radio', menu: dateTypeOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Date Type is required' }) },
         { label: 'Leave Session', name: 'leaveSession', value: '', type: 'select', menu: leaveSessionOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Leave Session is required' }) },
         { label: 'Remarks', name: 'remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true, schema: z.string().optional() },
+        { label: 'Attachment', name: 'attachment', value: '', type: 'file', disabled: false, isError: false, canBeEmpty: true, schema: z.any().optional() },
     ];
 
     const ShiftChangeFormMenu : form = [
@@ -114,17 +115,32 @@ const RequestForm = () => {
             }, {} as Record<string, any>);
         const isSameData = data["leaveDate"].from.getTime() === data["leaveDate"].to.getTime();
         const daysRequested = isSameData ? 1 : (data["leaveDate"].to.getTime() - data["leaveDate"].from.getTime()) / (1000 * 60 * 60 * 24) + 1;
-        const payload = {
-            userId: userDetails?.userId,
-            startDate: data["leaveDate"].from,
-            endDate: data["leaveDate"].to,
-            daysRequested: daysRequested,
-            leaveTypeId: parseInt(data["leaveTypeId"]),
-            dateType: parseInt(data["dateType"]),
-            leaveSession: parseInt(data["leaveSession"]),
-            remarks: data["remarks"],
+        
+        // Create FormData for file upload support
+        const formData = new FormData();
+        formData.append('userId', userDetails?.userId?.toString() || '');
+        formData.append('startDate', data["leaveDate"].from.toISOString());
+        formData.append('endDate', data["leaveDate"].to.toISOString());
+        formData.append('daysRequested', daysRequested.toString());
+        formData.append('leaveTypeId', data["leaveTypeId"]);
+        formData.append('dateType', data["dateType"]);
+        formData.append('leaveSession', data["leaveSession"]);
+        if (data["remarks"]) {
+            formData.append('remarks', data["remarks"]);
         }
-        await axiosInstance.post("/leave", payload);
+        
+        // Handle file attachment
+        if (data["attachment"] && data["attachment"] instanceof FileList && data["attachment"].length > 0) {
+            formData.append('file', data["attachment"][0]);
+        }
+        
+        console.log('Submitting form data:', Object.fromEntries(formData.entries()));
+        
+        await axiosInstance.post("/leave", formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
         LeaveForm.reset(defaultValues);
 
     }

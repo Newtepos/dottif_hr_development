@@ -1,6 +1,7 @@
 import './utills/loadEnv.js';
 import express, { RequestHandler } from "express";
 import bodyParser from "body-parser";
+import multer from "multer";
 import leaveRoutes from "./routes/leave";
 import userRoutes from "./routes/user";
 import authRoutes from "./routes/auth";
@@ -14,6 +15,8 @@ const app = express();
 
 app.use(bodyParser.json());
 app.use(cookieParser());
+app.use(multer().single("file"));
+
 const corsMiddleware: RequestHandler = (req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
   res.setHeader('Access-Control-Allow-Methods', 'OPTIONS, GET, POST, PUT, PATCH, DELETE');

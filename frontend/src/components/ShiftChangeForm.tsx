@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import SelectCalendar from "@/components/ui/select-calendar";
 import { Textarea } from "@/components/ui/textarea"
@@ -59,6 +59,9 @@ const renderFormField = (formItem: formItem, form: any) => {
                                     value={field.value as DateRange | undefined}
                                     onChange={(value) => { field.onChange(value)}}
                                 />
+                            )}
+                            {formItem.type === 'file' && (
+                                <input type="file" className={`w-full ${errors[formItem.name] ? 'border-red-500' : ''} border-1 border-gray-300 rounded-md bg-white text-[12px] text-[#666666] min-h-[32px] px-2 py-2`} onChange={(e) => { field.onChange(e.target.files) }} />
                             )}
                         </div>
                     </FormControl>
