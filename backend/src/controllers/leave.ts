@@ -70,6 +70,11 @@ export const updateLeaveRequestStatus = async (req, res) => {
   res.status(200).json({ message: "Leave Request Status Updated", leaveRequest: leaveRequest });
 }
 
+export const getLeaveTypeList = async (req, res) => {
+  const leaveTypeList = await prisma.leaveType.findMany();
+  res.status(200).json({ message: "Leave Type List", leaveTypeList: leaveTypeList });
+}
+
 
 export const getLeaves = async (req, res) => {
   res.status(200).json({ message: "Leave" });
