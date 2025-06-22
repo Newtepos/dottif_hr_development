@@ -9,7 +9,6 @@ import './App.css'
 
 function App() {
   useEffect(() => {
-    // Initialize authentication state from cookies when app starts
     initializeAuthFromCookies();
   }, []);
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useStore } from '@/store';
-import { initializeAuthFromCookies } from '@/utils/auth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -12,12 +11,15 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Initialize auth state from cookies when component mounts
-    initializeAuthFromCookies();
-    setIsLoading(false);
+    // Give the app time to initialize auth state from cookies
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 100);
+
+    return () => clearTimeout(timer);
   }, []);
 
-  // Show loading state while checking authentication
+  // Show loading state while app initializes authentication
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
