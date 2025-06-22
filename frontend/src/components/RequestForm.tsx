@@ -1,24 +1,13 @@
 import { useState, useEffect } from 'react';
 import TabSelector from './TabSelector';
-import LeaveForm from './LeaveForm';
 import ShiftChangeForm from './ShiftChangeForm';
-import type { DateRange } from "react-day-picker";
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useStore } from '@/store';
+import type { formItem, LeaveType } from '@/types/form';
+import axiosInstance from "@/utils/axios";
 
-
-type formItem = {
-    label: string;
-    value: string | number | boolean | DateRange | undefined | Date;
-    type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
-    menu?: { id: number, name: string }[];
-    disabled?: boolean;
-    isError?: boolean;
-    canBeEmpty?: boolean;
-    schema?: z.ZodType<any, any, any> & { _def: { typeName: string } };
-};
 
 type form = formItem[];
 type tabMenuType = 'Leave' | 'Shift Change';
@@ -28,12 +17,7 @@ type LeaveTypeOptionResponse = {
         leaveTypeList: LeaveType[];
     }
 }
-type LeaveType = {
-    id: number;
-    name: string;
-}
 
-import axiosInstance from "@/utils/axios";
 
 const RequestForm = () => {
     const [leaveTypeList, setLeaveTypeList] = useState<LeaveType[]>([]);
@@ -45,18 +29,20 @@ const RequestForm = () => {
 
 
     const LeaveFormMenu : form = [
-        { label: 'Leave Type', value: '', type: 'select', menu: leaveTypeList, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Leave Type is required' }) },
-        { label: 'Leave Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
+        { label: 'Leave Type', name: 'leaveTypeId', value: '', type: 'select', menu: leaveTypeList, disabled: false, isError: false, canBeEmpty: false, 
+            schema: z.string().min(1, { message: 'Leave Type is required' }) 
+        },
+        { label: 'Leave Date', name: 'leaveDate', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
             from: z.date(),
             to: z.date()
         }) },
-        { label: 'Date Type', value: '', type: 'radio', menu: dateTypeOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Date Type is required' }) },
-        { label: 'Leave Session', value: '', type: 'select', menu: leaveSessionOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Leave Session is required' }) },
-        { label: 'Remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true, schema: z.string().optional() },
+        { label: 'Date Type', name: 'dateType', value: '', type: 'radio', menu: dateTypeOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Date Type is required' }) },
+        { label: 'Leave Session', name: 'leaveSession', value: '', type: 'select', menu: leaveSessionOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Leave Session is required' }) },
+        { label: 'Remarks', name: 'remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true, schema: z.string().optional() },
     ];
 
     const ShiftChangeFormMenu : form = [
-        { label: 'Shift Change Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
+        { label: 'Shift Change Date', name: 'shiftChangeDate', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
             from: z.date(),
             to: z.date()
         }) },
@@ -66,7 +52,7 @@ const RequestForm = () => {
     const [currentFormMenu, setCurrentFormMenu] = useState<form>(LeaveFormMenu);
 
     const formSchemaObject: Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }> = currentFormMenu.reduce((acc, field) => {
-        if (field.schema) acc[field.label] = field.schema;
+        if (field.schema) acc[field.name] = field.schema;
         return acc;
     }, {} as Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }>)
 
@@ -95,7 +81,7 @@ const RequestForm = () => {
     }, []);
 
     useEffect(() => {
-        const dateType = LeaveForm.watch("Date Type");
+        const dateType = LeaveForm.watch("dateType");
         
         if (!dateType) return;
         
@@ -107,8 +93,8 @@ const RequestForm = () => {
             return e
         })
         setCurrentFormMenu(formMenu)
-        LeaveForm.setValue("Leave Session", isDay ? "3" : null)
-    }, [LeaveForm.watch("Date Type")]);
+        LeaveForm.setValue("leaveSession", isDay ? "3" : null)
+    }, [LeaveForm.watch("dateType")]);
 
     useEffect(() => {
         if (activeTab === 'Leave') {
@@ -126,17 +112,17 @@ const RequestForm = () => {
                 acc[field.label] = field.value;
                 return acc;
             }, {} as Record<string, any>);
-        const isSameData = data["Leave Date"].from.getTime() === data["Leave Date"].to.getTime();
-        const daysRequested = isSameData ? 1 : (data["Leave Date"].to.getTime() - data["Leave Date"].from.getTime()) / (1000 * 60 * 60 * 24) + 1;
+        const isSameData = data["leaveDate"].from.getTime() === data["leaveDate"].to.getTime();
+        const daysRequested = isSameData ? 1 : (data["leaveDate"].to.getTime() - data["leaveDate"].from.getTime()) / (1000 * 60 * 60 * 24) + 1;
         const payload = {
             userId: userDetails?.userId,
-            startDate: data["Leave Date"].from,
-            endDate: data["Leave Date"].to,
+            startDate: data["leaveDate"].from,
+            endDate: data["leaveDate"].to,
             daysRequested: daysRequested,
-            leaveTypeId: parseInt(data["Leave Type"]),
-            dateType: parseInt(data["Date Type"]),
-            leaveSession: parseInt(data["Leave Session"]),
-            remarks: data["Remarks"],
+            leaveTypeId: parseInt(data["leaveTypeId"]),
+            dateType: parseInt(data["dateType"]),
+            leaveSession: parseInt(data["leaveSession"]),
+            remarks: data["remarks"],
         }
         await axiosInstance.post("/leave", payload);
         LeaveForm.reset(defaultValues);

@@ -6,25 +6,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import type { DateRange } from "react-day-picker"
-
-type formItem = {
-    label: string;
-    value: string | number | boolean | DateRange | undefined | Date;
-    type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
-    menu?: { id: number, name: string }[];
-    disabled?: boolean;
-    isError?: boolean;
-    canBeEmpty?: boolean;
-    schema?: z.ZodType<any, any, any> & { _def: { typeName: string } };
-};
-
+import type { formItem } from '@/types/form';
 
 const renderFormField = (formItem: formItem, form: any) => {
     return (
         <FormField
             control={form.control}
-            name={formItem.label}
-            key={formItem.label}
+            name={formItem.name}
+            key={formItem.name}
             render={({ field, formState: { errors } }) => (
                 <FormItem className="flex flex-row justify-between items-center mb-0">
                     <FormLabel className="text-xs font-bold">{formItem.label}</FormLabel>
@@ -32,7 +21,7 @@ const renderFormField = (formItem: formItem, form: any) => {
                         <div className="max-w-[170px] w-full">
                             {formItem.type === 'select' && (
                                 <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value as string} disabled={formItem.disabled}>
-                                    <SelectTrigger className={`text-xs w-full bg-white ${errors[formItem.label] ? 'border-red-500' : ''}`}>
+                                    <SelectTrigger className={`text-xs w-full bg-white ${errors[formItem.name] ? 'border-red-500' : ''}`}>
                                         <SelectValue placeholder="Select a project" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -48,7 +37,7 @@ const renderFormField = (formItem: formItem, form: any) => {
                                 >
                                     {formItem.menu?.map((menuItem) => (
                                         <div key={menuItem.id} className="flex flex-row gap-2 items-center">
-                                            <RadioGroupItem value={menuItem.id.toString()} className={`text-xs cursor-pointer ${errors[formItem.label] ? 'border-red-500' : ''}`} id={menuItem.id.toString()}/>
+                                            <RadioGroupItem value={menuItem.id.toString()} className={`text-xs cursor-pointer ${errors[formItem.name] ? 'border-red-500' : ''}`} id={menuItem.id.toString()}/>
                                             <Label htmlFor={menuItem.id.toString()} className="text-xs cursor-pointer">{menuItem.name}</Label>
                                         </div>
                                     ))}
@@ -66,7 +55,7 @@ const renderFormField = (formItem: formItem, form: any) => {
                             )}
                             {formItem.type === 'date' && (
                                 <SelectCalendar
-                                    className={`w-full ${errors[formItem.label] ? 'border-red-500' : ''}`}
+                                    className={`w-full ${errors[formItem.name] ? 'border-red-500' : ''}`}
                                     value={field.value as DateRange | undefined}
                                     onChange={(value) => { field.onChange(value)}}
                                 />
