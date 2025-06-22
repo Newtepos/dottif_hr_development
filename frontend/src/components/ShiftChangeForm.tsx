@@ -11,7 +11,7 @@ type formItem = {
     label: string;
     value: string | number | boolean | DateRange | undefined | Date;
     type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
-    menu?: string[];
+    menu?: { id: number, name: string }[];
     disabled?: boolean;
     isError?: boolean;
     canBeEmpty?: boolean;
@@ -36,20 +36,20 @@ const renderFormField = (formItem: formItem, form: any) => {
                                         <SelectValue placeholder="Select a project" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {formItem.menu?.map(e => <SelectItem key={e} className="text-xs" value={e}>{e}</SelectItem>)}
+                                        {formItem.menu?.map(e => <SelectItem key={e.id} className="text-xs" value={e.id.toString()}>{e.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>          
                             )}
                             {formItem.type === 'radio' && (
                                 <RadioGroup
-                                    value={field.value as string}
+                                    value={field.value?.toString()}
                                     onValueChange={(value) => {field.onChange(value)}}
                                     className="flex flex-row gap-2 min-h-[32px]"
                                 >
                                     {formItem.menu?.map((menuItem) => (
-                                        <div key={menuItem} className="flex flex-row gap-2 items-center">
-                                            <RadioGroupItem value={menuItem} className={`text-xs cursor-pointer ${errors[formItem.label] ? 'border-red-500' : ''}`} id={menuItem}/>
-                                            <Label htmlFor={menuItem} className="text-xs cursor-pointer">{menuItem}</Label>
+                                        <div key={menuItem.id} className="flex flex-row gap-2 items-center">
+                                            <RadioGroupItem value={menuItem.id.toString()} className={`text-xs cursor-pointer ${errors[formItem.label] ? 'border-red-500' : ''}`} id={menuItem.id.toString()}/>
+                                            <Label htmlFor={menuItem.id.toString()} className="text-xs cursor-pointer">{menuItem.name}</Label>
                                         </div>
                                     ))}
                                 </RadioGroup>

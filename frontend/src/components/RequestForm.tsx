@@ -12,7 +12,7 @@ type formItem = {
     label: string;
     value: string | number | boolean | DateRange | undefined | Date;
     type: 'date' | 'text' | 'textarea' | 'select' | 'radio';
-    menu?: string[];
+    menu?: { id: number, name: string }[];
     disabled?: boolean;
     isError?: boolean;
     canBeEmpty?: boolean;
@@ -21,18 +21,34 @@ type formItem = {
 
 type form = formItem[];
 type tabMenuType = 'Leave' | 'Shift Change';
+type LeaveTypeOptionResponse = {
+    data: {
+        message: string;
+        leaveTypeList: LeaveType[];
+    }
+}
+type LeaveType = {
+    id: number;
+    name: string;
+}
+
+import axiosInstance from "@/utils/axios";
 
 const RequestForm = () => {
+    const [leaveTypeList, setLeaveTypeList] = useState<LeaveType[]>([]);
+    const dateTypeOption = [{ id: 1, name: 'Day' }, { id: 2, name: 'Half Day' }];
+    const leaveSessionOption = [{ id: 1, name: 'First Half' }, { id: 2, name: 'Second Half' }, { id: 3, name: 'Full Day' }];
     const tabMenu : tabMenuType[] = ['Leave', 'Shift Change'];
 
+
     const LeaveFormMenu : form = [
-        { label: 'Leave Type', value: '', type: 'select', menu: ['Vacation Leave', 'Sick Leave', 'Other Leave'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['Vacation Leave', 'Sick Leave', 'Other Leave'], { required_error: 'Leave Type is required' }) },
+        { label: 'Leave Type', value: '', type: 'select', menu: leaveTypeList, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Leave Type is required' }) },
         { label: 'Leave Date', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
             from: z.date(),
             to: z.date()
         }) },
-        { label: 'Date Type', value: '', type: 'radio', menu: ['Day', 'Half Day'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['Day', 'Half Day'], { required_error: 'Date Type is required' }) },
-        { label: 'Leave Session', value: '', type: 'select', menu: ['First Half', 'Second Half', 'Full Day'], disabled: false, isError: false, canBeEmpty: false, schema: z.enum(['First Half', 'Second Half', 'Full Day'], { required_error: 'Leave Session is required' }) },
+        { label: 'Date Type', value: '', type: 'radio', menu: dateTypeOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Date Type is required' }) },
+        { label: 'Leave Session', value: '', type: 'select', menu: leaveSessionOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Leave Session is required' }) },
         { label: 'Remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true, schema: z.string().optional() },
     ];
 
@@ -58,15 +74,34 @@ const RequestForm = () => {
     })
 
     useEffect(() => {
+        const fetchLeaveTypeList = async () => {
+            const response: LeaveTypeOptionResponse = await axiosInstance.get("/leave/leave-type-option");
+            const leaveTypeList = response.data.leaveTypeList.map((leaveType) => ({
+                id: leaveType.id,
+                name: leaveType.name
+            }));
+            setLeaveTypeList(leaveTypeList);
+            setCurrentFormMenu(LeaveFormMenu.map(e => {
+                if (e.label === "Leave Type") {
+                    e.menu = leaveTypeList;
+                }
+                return e;
+            }));
+        }
+        fetchLeaveTypeList();
+    }, []);
+
+    useEffect(() => {
         const dateType = LeaveForm.watch("Date Type");
+        const isDay = dateType == 1
         const formMenu = currentFormMenu.map(e => {
             if (e.label === "Leave Session") {
-                e.disabled = dateType === 'Day'
+                e.disabled = isDay
             }
             return e
         })
         setCurrentFormMenu(formMenu)
-        LeaveForm.setValue("Leave Session", dateType === 'Day' ? "Full Day" : "")
+        LeaveForm.setValue("Leave Session", isDay ? 3 : null)
     }, [LeaveForm.watch("Date Type")]);
 
     useEffect(() => {
@@ -78,15 +113,16 @@ const RequestForm = () => {
             LeaveForm.reset();
         }
     }, [activeTab])
-
+    
     const onSubmit = (data: z.infer<typeof formSchema>) => {
-        console.log(data);
         const currentFormMenu = activeTab === 'Leave' ? LeaveFormMenu : ShiftChangeFormMenu;
         const defaultValues = currentFormMenu.reduce((acc, field) => {
                 acc[field.label] = field.value;
                 return acc;
             }, {} as Record<string, any>);
             LeaveForm.reset(defaultValues);
+        console.log(data);
+
     }
 
     return (
