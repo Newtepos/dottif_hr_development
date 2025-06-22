@@ -1,8 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import jwt from 'jsonwebtoken';
-import { Request, Response, NextFunction } from 'express';
 
-export const login = async (req: Request, res: Response, next: NextFunction) => {
+export const login = async (req, res, next) => {
     const { email, password } = req.body; 
     const prisma = new PrismaClient();
     const user = await prisma.user.findUnique({
@@ -18,7 +17,7 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
         name: userDetails?.name,
         email: user.email,
     }
-    const token = jwt.sign(tokenPayload, process.env.JWT_SECRET as string, { expiresIn: '1h' }, { algorithm: 'HS256' });
+    const token = jwt.sign(tokenPayload, process.env.JWT_SECRET as string, { expiresIn: '1h', algorithm: 'HS256' });
     
     res.cookie('token', token, {
         httpOnly: false,

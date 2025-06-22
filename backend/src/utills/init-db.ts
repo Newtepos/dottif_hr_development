@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 export const initLeaveTypes = async () => {
     const prisma = new PrismaClient();
     try {
-        const leaveTypes = await prisma.LeaveType.createMany({
+        const leaveTypes = await prisma.leaveType.createMany({
             data: [
                 { name: "Vacation", baseDays: 10 },
                 { name: "Medical", baseDays: 30 },
