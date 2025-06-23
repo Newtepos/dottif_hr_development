@@ -9,11 +9,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       - DATABASE_URL=postgresql://dottif:dottif@db:5432/postgres?schema=public
       - NODE_ENV=development
       - JWT_SECRET=juniorsecret
       - PORT=3000
+      - REDIS_URL=redis://redis:6379
     command: sh -c "npx prisma migrate deploy && npx prisma generate && npm run dev"
     develop:
       watch:
@@ -71,10 +74,27 @@ services:
     # networks:
       # - prisma-network
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    # networks:
+      # - prisma-network
+
 networks:
   prisma-network:
     # driver: bridge
 
 volumes:
   dottif_data:
+    # driver: local
+  redis_data:
     # driver: local

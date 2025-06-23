@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { clearLeaveTypeCache } from "./cache-manager";
 
 export const initLeaveTypes = async () => {
     const prisma = new PrismaClient();
@@ -11,6 +12,9 @@ export const initLeaveTypes = async () => {
             ],
         });
         console.log(leaveTypes);
+        // Clear the cache since we've just created new leave types
+        await clearLeaveTypeCache();
+        console.log("Leave types cache cleared");
     } catch (error) {
         console.log("Already Created");
     } finally {

@@ -1,5 +1,6 @@
 import { sendEmail } from "../utills/email.js";
 import { PrismaClient } from "@prisma/client";
+import { getLeaveTypeCache, setLeaveTypeCache } from "../utills/cache-manager.js";
 import fs from 'fs';
 import path from 'path';
 const prisma = new PrismaClient();
@@ -112,8 +113,45 @@ export const updateLeaveRequestStatus = async (req, res) => {
 }
 
 export const getLeaveTypeList = async (req, res) => {
-  const leaveTypeList = await prisma.leaveType.findMany();
-  res.status(200).json({ message: "Leave Type List", leaveTypeList: leaveTypeList });
+  try {
+    // Try to get data from cache first
+    const cachedLeaveTypes = await getLeaveTypeCache();
+    
+    if (cachedLeaveTypes) {
+      console.log('Returning leave types from cache');
+      return res.status(200).json({ 
+        message: "Leave Type List (from cache)", 
+        leaveTypeList: cachedLeaveTypes 
+      });
+    }
+    
+    // If not in cache, fetch from database
+    console.log('Fetching leave types from database');
+    const leaveTypeList = await prisma.leaveType.findMany();
+    
+    // Cache the data for 24 hours
+    // Since leave types don't change frequently, we can cache for a longer period
+    await setLeaveTypeCache(leaveTypeList);
+    
+    res.status(200).json({ 
+      message: "Leave Type List", 
+      leaveTypeList: leaveTypeList 
+    });
+  } catch (error) {
+    console.error('Error in getLeaveTypeList:', error);
+    
+    // If Redis fails, fallback to database query
+    try {
+      const leaveTypeList = await prisma.leaveType.findMany();
+      res.status(200).json({ 
+        message: "Leave Type List (fallback)", 
+        leaveTypeList: leaveTypeList 
+      });
+    } catch (dbError) {
+      console.error('Database error:', dbError);
+      res.status(500).json({ message: "Internal Server Error" });
+    }
+  }
 }
 
 
