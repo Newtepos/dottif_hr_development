@@ -162,7 +162,7 @@ const RequestForm = () => {
     const onSubmit = async (data: z.infer<typeof formSchema>) => {
         const currentFormMenu = activeTab === 'Leave' ? LeaveFormMenu : ShiftChangeFormMenu;
         const defaultValues = currentFormMenu.reduce((acc, field) => {
-                acc[field.label] = field.value;
+                acc[field.name] = field.value;
                 return acc;
             }, {} as Record<string, any>);
         const isSameData = data["leaveDate"].from.getTime() === data["leaveDate"].to.getTime();
@@ -191,12 +191,21 @@ const RequestForm = () => {
                 'Content-Type': 'multipart/form-data',
             },
         });
-        LeaveForm.reset(defaultValues);
-
+        setLeaveRemainingDays(leaveRemainingDays.map(e => {
+            if (e.leaveTypeId == data["leaveTypeId"]) {
+                return {
+                    ...e,
+                    remainingDays: e.remainingDays - daysRequested
+                }
+            }
+            return e;
+        }));
+        setUseLeaveDays(0);
+        LeaveForm.reset(defaultValues);    
     }
 
     return (
-        <div className="request-form w-[320px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
+        <div className="request-form w-[320px] min-h-[520px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
             <div className="top-wrapper">
                 <div className="request-form-title text-[#357a67] text-[22px] font-bold">Request Form</div>
                 <div className="mt-2">
