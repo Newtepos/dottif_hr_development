@@ -129,8 +129,6 @@ export const getLeaveTypeList = async (req, res) => {
     console.log('Fetching leave types from database');
     const leaveTypeList = await prisma.leaveType.findMany();
     
-    // Cache the data for 24 hours
-    // Since leave types don't change frequently, we can cache for a longer period
     await setLeaveTypeCache(leaveTypeList);
     
     res.status(200).json({ 
@@ -155,8 +153,17 @@ export const getLeaveTypeList = async (req, res) => {
 }
 
 
-export const getLeaves = async (req, res) => {
-  res.status(200).json({ message: "Leave" });
+export const getLeaveRemainingDays = async (req, res) => {
+  const userId = req.userId;
+  const leaveBalance = await prisma.leaveBalance.findMany({
+    where: { userId: userId },
+  })
+  res.status(200).json({leaveBalance: leaveBalance.map(e => ({
+    totalDays: e.totalDays,
+    usedDays: e.usedDays,
+    leaveTypeId: e.leaveTypeId,
+    remainingDays: e.remainingDays
+  })) });
 };
 
 export const downloadAttachment = async (req, res) => {

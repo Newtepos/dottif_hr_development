@@ -1,9 +1,13 @@
 import jwt from 'jsonwebtoken';
+type error = {
+    statusCode?: number;
+    message?: string;
+}
 
 export const isAuth = (req, res, next) => {
     const authHeader = req.get('Authorization');
     if (!authHeader) {
-        const error = new Error('Not authenticated.');
+        const error: error = new Error('Not authenticated.');
         error.statusCode = 401;
         throw error;
     }
@@ -16,10 +20,10 @@ export const isAuth = (req, res, next) => {
         throw error;
     }
     if (!decodeToken) {
-        const error = new Error('Not authenticated.');
+        const error: error = new Error('Not authenticated.');
         error.statusCode = 401;
         throw error;
     }
-    // req.userId = decodeToken.userId;
+    req.userId = decodeToken.userId;
     next();
 }

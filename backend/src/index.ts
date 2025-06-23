@@ -31,16 +31,18 @@ const corsMiddleware: RequestHandler = (req, res, next) => {
 
 app.use(corsMiddleware);
 
-app.get("/", (req, res) => {
-  res.send("Hello World");
-});
-
 app.use("/login", authRoutes);
 app.use("/leave", leaveRoutes);
 app.use("/user", userRoutes);
 app.use("/permission", permissionRoutes);
 app.use("/roles", roleRoutes);
 app.use("/leave-request", leaveRequestRoutes);
+
+
+//handle throw error
+app.use((err, req, res, next) => {
+  res.status(err.statusCode || 500).json({ message: err.message || "Internal Server Error" });
+});
 
 initLeaveTypes();
 
