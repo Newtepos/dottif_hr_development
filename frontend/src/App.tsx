@@ -3,19 +3,24 @@ import { useEffect } from 'react'
 import Login from './pages/Login'
 import Main from './pages/Main'
 import RequestMangement from './pages/RequestMangement'
+import LeaveApproval from './pages/LeaveApproval'
 import ProtectedRoute from './components/ProtectedRoute'
 import { initializeAuthFromCookies } from './utils/auth'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './App.css'
 
 function App() {
+  const queryClient = new QueryClient();
+
   useEffect(() => {
     initializeAuthFromCookies();
   }, []);
 
   return (
-    <Router>
-      <Routes>
-        <Route path="/login" element={<Login />} />
+    <QueryClientProvider client={queryClient}>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<Login />} />
         <Route 
           path="/main" 
           element={
@@ -32,9 +37,18 @@ function App() {
             </ProtectedRoute>
           } 
         />
-        <Route path="/" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </Router>
+        <Route 
+          path="/leave-approval" 
+          element={
+            <ProtectedRoute>
+              <LeaveApproval />
+            </ProtectedRoute>
+          } 
+        />
+          <Route path="/" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Router>
+    </QueryClientProvider>
   ) 
 }
 
