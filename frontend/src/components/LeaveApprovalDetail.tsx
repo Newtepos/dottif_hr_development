@@ -1,5 +1,5 @@
 import type { RequestInfo } from "@/types/leaveApproval";
-import { Fragment } from "react/jsx-runtime";
+import { useState, useEffect } from "react";
 
 const seperator = () => {
     return (
@@ -77,10 +77,37 @@ const leaveDetail = (request: RequestInfo, onSubmit: ({ action }: { action: 'app
 }
 
 const LeaveApprovalDetail = ({ request, onSubmit }: { request: RequestInfo | null, onSubmit: ({ action }: { action: 'approve' | 'reject' }) => void }) => {
+    const [isVisible, setIsVisible] = useState(false);
+    const [currentRequest, setCurrentRequest] = useState<RequestInfo | null>(request);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setIsVisible(true);
+            setCurrentRequest(request);
+        }, 50); 
+
+        return () => clearTimeout(timer);
+    }, []);
+
+    useEffect(() => {
+        if (currentRequest !== request) {
+            setIsVisible(false);
+            const timer = setTimeout(() => {
+                setCurrentRequest(request);
+                setTimeout(() => {
+                    setIsVisible(true);
+                }, 50);
+            }, 400);
+            return () => clearTimeout(timer);
+        }
+    }, [request, currentRequest]);
+
     return (
-        <div className="request-form approve-table sticky top-0 bg-cover bg-center bg-no-repeat flex items-start justify-between w-[320px] h-[700px] px-8 py-8 rounded-[12px] shadow-md flex-col shrink-0">
-            {request && leaveDetail(request, onSubmit)}
-            {(!request) && (
+        <div className={`request-form approve-table sticky top-0 bg-cover bg-center bg-no-repeat flex items-start justify-between w-[320px] h-[700px] px-8 py-8 rounded-[12px] shadow-md flex-col shrink-0 transition-all duration-500 ease-in-out ${
+            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+        }`}>
+            {currentRequest && leaveDetail(currentRequest, onSubmit)}
+            {(!currentRequest) && (
                 <div className="w-full h-full flex items-center justify-center">
                     <div className="text-[#174C3D] text-[18px] font-bold">No request found</div>
                 </div>

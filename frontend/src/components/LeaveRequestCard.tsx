@@ -1,5 +1,5 @@
-
 import { Umbrella } from 'lucide-react';
+import { useState, useEffect } from 'react';
 
 interface LeaveRequestCardProps {
   requestorName: string;
@@ -11,6 +11,15 @@ interface LeaveRequestCardProps {
 }
 
 const LeaveRequestCard = ({ requestorName = '-', startDate, endDate, id, setActiveRequest, activeRequest }: LeaveRequestCardProps) => {
+    const [isVisible, setIsVisible] = useState(false);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setIsVisible(true);
+        }, 50); 
+
+        return () => clearTimeout(timer);
+    }, []);
 
     const formatDate = (date: string) => {
         return new Date(date).toLocaleDateString('en-GB', { 
@@ -27,8 +36,10 @@ const LeaveRequestCard = ({ requestorName = '-', startDate, endDate, id, setActi
       const isActive = activeRequest === id;
 
     return (
-    <div className={`group rounded-xl shadow-sm border border-gray-100 p-6 max-w-md flex justify-start items-center cursor-pointer px-6 py-3 gap-6 transition-colors duration-300 ${
+    <div className={`group rounded-xl shadow-sm border border-gray-100 p-6 max-w-md flex justify-start items-center cursor-pointer px-6 py-3 gap-6 transition-all duration-500 ease-in-out ${
         isActive ? 'bg-[#174C3D]' : 'bg-white hover:bg-[#174C3D]'
+    } ${
+        isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
     }`} onClick={() => handleLeaveRequest(id)}>
         <div className={`leave-type-image-wrapper w-[42px] h-[42px] rounded-full shadow-md transition-colors duration-300 flex items-center justify-center ${
             isActive ? 'bg-white' : 'bg-[#174C3D] group-hover:bg-white'
