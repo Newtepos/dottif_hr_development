@@ -17,3 +17,10 @@ export type LeaveType = {
     id: number;
     name: string;
 }
+
+export type LeaveTypeOptionResponse = {
+    data: {
+        message: string;
+        leaveTypeList: LeaveType[];
+    }
+}

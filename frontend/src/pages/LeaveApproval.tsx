@@ -2,16 +2,51 @@ import axiosInstance from "@/utils/axios";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import loginBackground from "@/assets/login-background.png";
 import LeaveRequestCard from "@/components/LeaveRequestCard";
+import LeaveApprovalDetail from "@/components/LeaveApprovalDetail";
 import { useState, useEffect, useCallback, useRef } from "react";
+import type { LeaveApprovalResponse, RequestInfo } from "@/types/leaveApproval";
+import type { LeaveType, LeaveTypeOptionResponse } from "@/types/form";
 
 const getLeaveApproval = async ({ pageParam = 1 }) => {
-    const response = await axiosInstance.get(`/leave-approval?page=${pageParam}`);
+    const response = await axiosInstance.get<LeaveApprovalResponse>(`/leave-approval?page=${pageParam}`);
     return response.data;
 };
+
+
 
 const LeaveApproval = () => {
     const [activeRequest, setActiveRequest] = useState<any>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const [leaveTypeList, setLeaveTypeList] = useState<LeaveType[]>([]);
+
+    const getLeaveDetailFromActiveRequest = (request: RequestInfo) => {
+        const leaveType = leaveTypeList.find((leaveType) => leaveType.id === request?.leaveTypeId);
+        return {
+            id: request.id,
+            name: request.name,
+            reason: request.reason,
+            startDate: request.startDate,
+            endDate: request.endDate,
+            userId: request.userId,
+            daysRequested: request.daysRequested,
+            leaveType: `${leaveType?.name} Leave` || '',
+            leaveTypeId: request.leaveTypeId,
+            attachmentPath: request.attachmentPath,
+            attachmentOriginalName: request.attachmentOriginalName,
+        }
+    }
+
+    useEffect(() => {
+        const fetchLeaveTypeList = async () => {
+            const response: LeaveTypeOptionResponse = await axiosInstance.get("/leave/leave-type-option");
+            const leaveTypeList = response.data.leaveTypeList.map((leaveType) => ({
+                id: leaveType.id,
+                name: leaveType.name
+            }));
+            setLeaveTypeList(leaveTypeList);
+        }
+        fetchLeaveTypeList();
+    }, []);
 
     const {
         data,
@@ -53,6 +88,23 @@ const LeaveApproval = () => {
         container.addEventListener('scroll', handleScroll);
         return () => container.removeEventListener('scroll', handleScroll);
     }, [handleScroll]);
+
+    const onActiveRequest = ({ action }: { action: 'approve' | 'reject' }) => {
+        if (action === 'approve') {
+            // move to next request
+            const currectActiveRequestIndex = allLeaveRequests.findIndex((request) => request.id === activeRequest);
+            const nextRequestIndex = currectActiveRequestIndex + 1;
+            if (nextRequestIndex < allLeaveRequests.length) {
+                setActiveRequest(allLeaveRequests[nextRequestIndex].id);
+            } else {
+                setActiveRequest(null);
+            }
+        } else {
+            // move to next request
+            setActiveRequest(null);
+            console.log('reject');
+        }
+    }
 
     // Flatten all pages data into a single array
     const allLeaveRequests = data?.pages.flatMap(page => page.data) || [];
@@ -104,14 +156,13 @@ const LeaveApproval = () => {
                     </div>
                 )}
             </div>
-            
-            <div className="request-form approve-table sticky top-0 bg-cover bg-center bg-no-repeat flex items-center justify-center w-[320px] h-[700px] px-6 py-4 rounded-[12px] shadow-md flex-col shrink-0">
-                <div className="approve-table-header">
-                    <div className="approve-table-header-item">Requestor</div>
-                    <div className="approve-table-header-item">Leave Date</div>
-                    <div className="approve-table-header-item">Status</div>
-                </div>
-            </div>
+            {(() => {
+                const foundRequest = allLeaveRequests.find((request) => request.id === activeRequest);
+                const request = foundRequest ? getLeaveDetailFromActiveRequest(foundRequest) : null;
+                return (
+                    <LeaveApprovalDetail request={request} onSubmit={onActiveRequest} />
+                )
+            })()}
         </div>
     );
 };
