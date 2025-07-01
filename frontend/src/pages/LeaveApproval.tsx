@@ -4,6 +4,7 @@ import loginBackground from "@/assets/login-background.png";
 import LeaveRequestCard from "@/components/LeaveRequestCard";
 import LeaveApprovalDetail from "@/components/LeaveApprovalDetail";
 import { useState, useEffect, useRef, useMemo } from "react";
+import Spinner from "@/components/spinner";
 import type { LeaveApprovalResponse, RequestInfo } from "@/types/leaveApproval";
 import type { LeaveType, LeaveTypeOptionResponse } from "@/types/form";
 
@@ -172,10 +173,10 @@ const LeaveApproval = () => {
                 
                 {/* Loading indicator for next page */}
                 {isFetchingNextPage && (
-                    <div className="flex justify-center py-4">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-                    </div>
-                )}
+                    <div className="flex justify-center">
+                        <Spinner />
+                    </div>               
+                 )}
                 
                 {/* No more data indicator */}
                 {isSuccess && !hasNextPage && allLeaveRequests.length > 0 && (
@@ -186,8 +187,8 @@ const LeaveApproval = () => {
 
                 {/* Initial loading state */}
                 {isPending && (
-                    <div className="flex justify-center py-8">
-                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900"></div>
+                    <div className="flex justify-center">
+                      <Spinner />
                     </div>
                 )}
 
