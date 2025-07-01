@@ -1,9 +1,9 @@
 import axiosInstance from "@/utils/axios";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import loginBackground from "@/assets/login-background.png";
 import LeaveRequestCard from "@/components/LeaveRequestCard";
 import LeaveApprovalDetail from "@/components/LeaveApprovalDetail";
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import type { LeaveApprovalResponse, RequestInfo } from "@/types/leaveApproval";
 import type { LeaveType, LeaveTypeOptionResponse } from "@/types/form";
 
@@ -16,8 +16,8 @@ const getLeaveApproval = async ({ pageParam = 1 }) => {
 
 const LeaveApproval = () => {
     const [activeRequest, setActiveRequest] = useState<any>(null);
-    const scrollContainerRef = useRef<HTMLDivElement>(null);
     const [leaveTypeList, setLeaveTypeList] = useState<LeaveType[]>([]);
+    const queryClient = useQueryClient();
 
     const getLeaveDetailFromActiveRequest = (request: RequestInfo) => {
         const leaveType = leaveTypeList.find((leaveType) => leaveType.id === request?.leaveTypeId);
@@ -69,51 +69,62 @@ const LeaveApproval = () => {
         },
     });
 
-    const handleScroll = useCallback(() => {
-        const container = scrollContainerRef.current;
-        if (!container || !hasNextPage || isFetchingNextPage) return;
+    const lastItemRef = useRef<HTMLDivElement>(null);
 
-        const { scrollTop, scrollHeight, clientHeight } = container;
-        
-        // Load more when user scrolls to within 100px of the bottom
-        if (scrollTop + clientHeight >= scrollHeight - 100) {
-            fetchNextPage();
-        }
-    }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-    useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container) return;
-
-        container.addEventListener('scroll', handleScroll);
-        return () => container.removeEventListener('scroll', handleScroll);
-    }, [handleScroll]);
-
-    const onActiveRequest = ({ action }: { action: 'approve' | 'reject' }) => {
-        if (action === 'approve') {
-            // move to next request
-            const currectActiveRequestIndex = allLeaveRequests.findIndex((request) => request.id === activeRequest);
-            const nextRequestIndex = currectActiveRequestIndex + 1;
-            if (nextRequestIndex < allLeaveRequests.length) {
-                setActiveRequest(allLeaveRequests[nextRequestIndex].id);
-            } else {
-                setActiveRequest(null);
-            }
-        } else {
-            // move to next request
-            setActiveRequest(null);
-            console.log('reject');
-        }
-    }
-
-    // Flatten all pages data into a single array
     const allLeaveRequests = data?.pages.flatMap(page => page.data) || [];
 
-    // Find the specific request data
+    useEffect(() => {
+        if (!lastItemRef.current || !hasNextPage || isFetchingNextPage) return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0].isIntersecting) {
+                    fetchNextPage();
+                }
+            },
+            {
+                threshold: 1.0,
+                rootMargin: '100px'
+            }
+        );
+
+        observer.observe(lastItemRef.current);
+
+        return () => observer.disconnect();
+    }, [hasNextPage, isFetchingNextPage, fetchNextPage, allLeaveRequests.length]);
+
+    const onActiveRequest = ({ action }: { action: 'approve' | 'reject' }) => {
+        if (!activeRequest) return;
+
+        const currentActiveRequestIndex = allLeaveRequests.findIndex((request) => request.id === activeRequest);
+        
+        let nextRequestId = null;
+        if (currentActiveRequestIndex >= 0 && currentActiveRequestIndex < allLeaveRequests.length - 1) {
+            nextRequestId = allLeaveRequests[currentActiveRequestIndex + 1].id;
+        } else if (currentActiveRequestIndex > 0) {
+            nextRequestId = allLeaveRequests[currentActiveRequestIndex - 1].id;
+        }
+
+        queryClient.setQueryData(['leave-approval'], (oldData: any) => {
+            if (!oldData) return oldData;
+
+            const newPages = oldData.pages.map((page: any) => ({
+                ...page,
+                data: page.data.filter((request: any) => request.id !== activeRequest)
+            }));
+
+            return {
+                ...oldData,
+                pages: newPages,
+                pageParams: oldData.pageParams
+            };
+        });
+        
+        setActiveRequest(nextRequestId);
+    }
+
     const foundRequest: RequestInfo | undefined = allLeaveRequests.find((request) => request.id === activeRequest);
     
-    // Memoize the request object to prevent unnecessary re-renders
-    // Only recalculate when the actual request data or activeRequest changes
     const request = useMemo(() => {
         if (!activeRequest || !foundRequest) return null;
         return getLeaveDetailFromActiveRequest(foundRequest);
@@ -134,21 +145,29 @@ const LeaveApproval = () => {
 
     return (
         <div 
-            ref={scrollContainerRef}
             className="login-container bg-cover bg-center bg-no-repeat h-full flex items-start justify-center px-[84px] py-[84px] overflow-y-auto gap-4" 
             style={{ backgroundImage: `url(${loginBackground})` }}
         >
             <div className="flex flex-col gap-4 w-[430px] min-w-[300px]">
-                {isSuccess && allLeaveRequests.map((item: any) => (
-                    <LeaveRequestCard 
-                        key={item.id} 
-                        requestorName={item.name} 
-                        startDate={item.startDate} 
-                        endDate={item.endDate} 
-                        id={item.id} 
-                        activeRequest={activeRequest} 
-                        setActiveRequest={setActiveRequest} 
-                    />
+                {isSuccess && allLeaveRequests.length === 0 && (
+                    <div className="text-center py-4 text-gray-500">
+                        No leave requests to load
+                    </div>
+                )}
+                {isSuccess && allLeaveRequests.map((item: any, index: number) => (
+                    <div
+                        key={item.id}
+                        ref={index === allLeaveRequests.length - 1 ? lastItemRef : null}
+                    >
+                        <LeaveRequestCard 
+                            requestorName={item.name} 
+                            startDate={item.startDate} 
+                            endDate={item.endDate} 
+                            id={item.id} 
+                            activeRequest={activeRequest} 
+                            setActiveRequest={setActiveRequest} 
+                        />
+                    </div>
                 ))}
                 
                 {/* Loading indicator for next page */}
