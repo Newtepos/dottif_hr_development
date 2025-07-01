@@ -100,7 +100,7 @@ const LeaveApprovalDetail = ({ request, onSubmit }: { request: RequestInfo | nul
             }, 400);
             return () => clearTimeout(timer);
         }
-    }, [request, currentRequest]);
+    }, [request]);
 
     return (
         <div className={`request-form approve-table sticky top-0 bg-cover bg-center bg-no-repeat flex items-start justify-between w-[320px] h-[700px] px-8 py-8 rounded-[12px] shadow-md flex-col shrink-0 transition-all duration-500 ease-in-out ${

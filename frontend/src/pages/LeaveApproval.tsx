@@ -3,7 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import loginBackground from "@/assets/login-background.png";
 import LeaveRequestCard from "@/components/LeaveRequestCard";
 import LeaveApprovalDetail from "@/components/LeaveApprovalDetail";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { LeaveApprovalResponse, RequestInfo } from "@/types/leaveApproval";
 import type { LeaveType, LeaveTypeOptionResponse } from "@/types/form";
 
@@ -109,6 +109,29 @@ const LeaveApproval = () => {
     // Flatten all pages data into a single array
     const allLeaveRequests = data?.pages.flatMap(page => page.data) || [];
 
+    // Find the specific request data
+    const foundRequest: RequestInfo | undefined = allLeaveRequests.find((request) => request.id === activeRequest);
+    
+    // Memoize the request object to prevent unnecessary re-renders
+    // Only recalculate when the actual request data or activeRequest changes
+    const request = useMemo(() => {
+        if (!activeRequest || !foundRequest) return null;
+        return getLeaveDetailFromActiveRequest(foundRequest);
+    }, [
+        activeRequest, 
+        foundRequest?.id,
+        foundRequest?.name,
+        foundRequest?.reason,
+        foundRequest?.startDate,
+        foundRequest?.endDate,
+        foundRequest?.userId,
+        foundRequest?.daysRequested,
+        foundRequest?.leaveTypeId,
+        foundRequest?.attachmentPath,
+        foundRequest?.attachmentOriginalName,
+        leaveTypeList
+    ]);
+
     return (
         <div 
             ref={scrollContainerRef}
@@ -156,13 +179,7 @@ const LeaveApproval = () => {
                     </div>
                 )}
             </div>
-            {(() => {
-                const foundRequest = allLeaveRequests.find((request) => request.id === activeRequest);
-                const request = foundRequest ? getLeaveDetailFromActiveRequest(foundRequest) : null;
-                return (
-                    <LeaveApprovalDetail request={request} onSubmit={onActiveRequest} />
-                )
-            })()}
+            <LeaveApprovalDetail request={request} onSubmit={onActiveRequest} />
         </div>
     );
 };
