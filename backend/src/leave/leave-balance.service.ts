@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -47,12 +47,42 @@ const toView = (e: Prisma.LeaveEntitlementGetPayload<{ include: typeof entitleme
  * available = allocated - reserved - used. Every change also writes a BalanceTransaction.
  */
 @Injectable()
-export class LeaveBalanceService {
+export class LeaveBalanceService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(LeaveBalanceService.name);
+  private timer?: NodeJS.Timeout;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /**
+   * Yearly reset (proposal 11.4): every hour, make sure every active employee has this year's balances.
+   * On 1 January this creates the new year's allocation; unused days of the old year are not carried over,
+   * and the old year's balances and history stay as they were. Duplicate allocation is impossible.
+   */
+  onModuleInit() {
+    if (this.config.get('NODE_ENV', { infer: true }) === 'test') return;
+    const run = () => this.yearlyReset().catch((err) => this.logger.error(`Yearly allocation failed: ${err}`));
+    void run();
+    this.timer = setInterval(run, 60 * 60 * 1000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
+
+  async yearlyReset() {
+    const year = this.currentYear();
+    const { created } = await this.allocateYearForAll(year);
+    if (created > 0) {
+      this.logger.log(`Allocated ${created} balance(s) for ${year}`);
+      await this.audit.log({ actorId: null, action: 'YEARLY_ALLOCATION', entityType: 'LeaveEntitlement', entityId: String(year), details: { year, created } });
+    }
+    return { year, created };
+  }
 
   currentYear(): number {
     return Number(todayIn(this.config.get('APP_TIMEZONE', { infer: true })).slice(0, 4));

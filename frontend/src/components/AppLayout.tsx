@@ -1,5 +1,6 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, X } from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronDown, LogOut, Menu, X } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useState } from 'react';
 import { useStore } from '@/store';
 import { logout } from '@/utils/auth';
@@ -19,15 +20,21 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/leave-balances', label: 'Leave Balances', roles: ['ADMIN'] },
   { to: '/admin/shift-credits', label: 'Shift Credits', roles: ['ADMIN'] },
   { to: '/admin/holidays', label: 'Holidays', roles: ['ADMIN'] },
+  { to: '/admin/audit-log', label: 'Audit Log', roles: ['ADMIN'] },
 ];
 
 const AppLayout = () => {
   const { user } = useStore();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const { pathname } = useLocation();
 
   if (!user) return null;
   const items = NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(user.role));
+  // Admin-only pages are grouped under one "Admin" menu on wide screens.
+  const mainItems = items.filter((i) => !i.to.startsWith('/admin/'));
+  const adminItems = items.filter((i) => i.to.startsWith('/admin/'));
 
   const handleLogout = async () => {
     await logout();
@@ -49,15 +56,31 @@ const AppLayout = () => {
               <img className="w-9 h-9" src={logo} alt="Dottif" />
               <span className="tracking-[4px] text-[#2F2F2F] font-medium hidden sm:inline">DOTTIF</span>
             </div>
-            <nav className="hidden md:flex items-center gap-1">
-              {items.map((item) => (
+            <nav className="hidden lg:flex items-center gap-1">
+              {mainItems.map((item) => (
                 <NavLink key={item.to} to={item.to} className={linkClass}>
                   {item.label}
                 </NavLink>
               ))}
+              {adminItems.length > 0 && (
+                <Popover open={adminOpen} onOpenChange={setAdminOpen}>
+                  <PopoverTrigger asChild>
+                    <button className={cn(linkClass({ isActive: pathname.startsWith('/admin/') }), 'flex items-center gap-1 cursor-pointer')}>
+                      Admin <ChevronDown className="w-4 h-4" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-52 p-1.5 flex flex-col">
+                    {adminItems.map((item) => (
+                      <NavLink key={item.to} to={item.to} className={linkClass} onClick={() => setAdminOpen(false)}>
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </PopoverContent>
+                </Popover>
+              )}
             </nav>
           </div>
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden lg:flex items-center gap-4">
             <div className="text-right leading-tight">
               <div className="text-sm font-semibold text-[#2F2F2F]">
                 {user.firstName} {user.lastName}
@@ -71,13 +94,19 @@ const AppLayout = () => {
               <LogOut className="w-4 h-4" /> Logout
             </button>
           </div>
-          <button className="md:hidden p-2" onClick={() => setOpen(!open)} aria-label="Menu">
+          <button className="lg:hidden p-2" onClick={() => setOpen(!open)} aria-label="Menu">
             {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
         {open && (
-          <nav className="md:hidden flex flex-col gap-1 px-4 pb-4 border-t border-[#E5E0D6] pt-3">
-            {items.map((item) => (
+          <nav className="lg:hidden flex flex-col gap-1 px-4 pb-4 border-t border-[#E5E0D6] pt-3">
+            {mainItems.map((item) => (
+              <NavLink key={item.to} to={item.to} className={linkClass} onClick={() => setOpen(false)}>
+                {item.label}
+              </NavLink>
+            ))}
+            {adminItems.length > 0 && <div className="px-3 pt-2 text-xs font-semibold text-[#919191] uppercase">Admin</div>}
+            {adminItems.map((item) => (
               <NavLink key={item.to} to={item.to} className={linkClass} onClick={() => setOpen(false)}>
                 {item.label}
               </NavLink>

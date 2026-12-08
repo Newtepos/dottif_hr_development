@@ -75,6 +75,12 @@ Sessions use an httpOnly cookie that lasts 8 hours. Deactivated users are signed
 - Emails are sent when a request is submitted (to the supervisor, with a link that opens it), approved, rejected (with the reason), cancelled by the supervisor (to the employee) or cancelled by the employee (to the supervisor).
 - Locally every email lands in Mailpit at http://localhost:8025. In production, set `MAIL_DRIVER=resend`, `RESEND_API_KEY` and a `MAIL_FROM` on a domain you verified in Resend. A failed email is logged and never blocks the action.
 
+## Dashboard, audit log and yearly reset (Stage 6)
+
+- **Home** is a dashboard: balances, Shift Change credits (with a warning when some expire within 7 days), pending requests and decisions from the last 30 days. Supervisors also see how many requests wait for them and who on their team is off in the next 14 days.
+- **Admin → Audit Log**: every important action (submissions, approvals, rejections, cancellations, account changes, adjustments, credit expiry, yearly allocation), filterable by action, person and date. A second tab shows every leave balance and credit transaction.
+- **Yearly reset**: the server checks every hour and creates the new year's balances on 1 January (company time zone). Unused Annual Leave is not carried over, old years stay in the history, and running it twice never allocates twice. Shift Change credits are not affected.
+
 ## Tests
 
 ```bash

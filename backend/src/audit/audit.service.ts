@@ -20,7 +20,9 @@ export type AuditAction =
   | 'SHIFT_CHANGE_CANCELLED'
   | 'SHIFT_CHANGE_APPROVED'
   | 'SHIFT_CHANGE_REJECTED'
-  | 'SHIFT_CREDIT_CANCELLED';
+  | 'SHIFT_CREDIT_CANCELLED'
+  | 'SHIFT_CREDIT_EXPIRED'
+  | 'YEARLY_ALLOCATION';
 
 export interface AuditEntry {
   /** Who did it; null for system jobs. */

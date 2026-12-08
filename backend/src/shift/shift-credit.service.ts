@@ -115,10 +115,16 @@ export class ShiftCreditService implements OnModuleInit, OnModuleDestroy {
           where: { id, status: CreditStatus.AVAILABLE },
           data: { status: next },
         });
-        if (updated.count === 1 && remaining > 0) {
-          await tx.balanceTransaction.create({
-            data: { userId: c.userId, type: TransactionType.EXPIRE, amount: -remaining, creditId: id, note: 'Credit expired' },
-          });
+        if (updated.count === 1) {
+          if (remaining > 0) {
+            await tx.balanceTransaction.create({
+              data: { userId: c.userId, type: TransactionType.EXPIRE, amount: -remaining, creditId: id, note: 'Credit expired' },
+            });
+          }
+          await this.audit.log(
+            { actorId: null, action: 'SHIFT_CREDIT_EXPIRED', entityType: 'ShiftCredit', entityId: id, details: { userId: c.userId, hoursExpired: remaining } },
+            tx,
+          );
         }
       });
     }

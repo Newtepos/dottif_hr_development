@@ -5,7 +5,7 @@ import { formatDays } from '@/utils/format';
 
 /** Available / allocated per leave type, with reserved (pending) and used. */
 const BalanceSummary = ({ balances, year, credits }: { balances: Balance[]; year: number; credits?: CreditSummary }) => (
-  <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+  <div className="grid gap-2 sm:gap-3 grid-cols-2 lg:grid-cols-4">
     {balances.map((b) => (
       <div key={b.id} className="rounded-xl bg-white/90 border border-[#E5E0D6] px-4 py-3 shadow-sm">
         <div className="text-xs text-[#59554D]">
