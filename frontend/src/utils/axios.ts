@@ -1,48 +1,28 @@
 import axios from 'axios';
-import { getCookie, deleteCookie, isTokenExpired } from './auth';
 import { useStore } from '../store';
 
 // Same origin in dev (Vite proxy) and production (NestJS serves the app).
-const apiUrl = '/api';
-
+// The session cookie is httpOnly and is sent by the browser automatically.
 const axiosInstance = axios.create({
-    baseURL: apiUrl,
+    baseURL: '/api',
     withCredentials: true,
     headers: {
         'Content-Type': 'application/json',
     },
 });
 
-// Request interceptor to add token to headers
-axiosInstance.interceptors.request.use(
-    (config) => {
-        const token = getCookie('token');
-        if (token && !isTokenExpired(token)) {
-            config.headers.Authorization = `Bearer ${token}`;
-        }
-        return config;
-    },
-    (error) => {
-        return Promise.reject(error);
-    }
-);
-
-// Response interceptor to handle token expiration
+// A 401 on any normal request means the session ended (expired or account deactivated).
 axiosInstance.interceptors.response.use(
-    (response) => {
-        return response;
-    },
+    (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
-            // Token is invalid or expired
-            deleteCookie('token');
-            // Clear store state
+        const url: string = error.config?.url ?? '';
+        const isAuthCall = url.startsWith('/auth/me') || url.startsWith('/auth/login');
+        if (error.response?.status === 401 && !isAuthCall) {
             useStore.getState().logout();
-            // Redirect to login
-            window.location.href = '/login';
+            if (window.location.pathname !== '/login') window.location.href = '/login';
         }
         return Promise.reject(error);
     }
 );
 
-export default axiosInstance; 
+export default axiosInstance;

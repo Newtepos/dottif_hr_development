@@ -147,7 +147,7 @@ const LeaveApproval = () => {
 
     return (
         <div 
-            className="login-container bg-cover bg-center bg-no-repeat h-full flex items-start justify-center px-[84px] py-[84px] overflow-y-auto gap-4" 
+            className="login-container bg-cover bg-center bg-no-repeat flex-1 flex items-start justify-center px-[84px] py-[84px] overflow-y-auto gap-4" 
             style={{ backgroundImage: `url(${loginBackground})` }}
         >
             <div className="flex flex-col gap-4 w-[430px] min-w-[300px]">

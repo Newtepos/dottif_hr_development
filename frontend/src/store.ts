@@ -1,21 +1,22 @@
 import { create } from "zustand";
-import type { UserDetails } from "@/types/auth";
+import type { User } from "@/types/auth";
+
+/** loading = still asking the API who is signed in (on page load). */
+type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
 type State = {
-    userDetails: UserDetails | null;
-    isAuthenticated: boolean;
+    user: User | null;
+    status: AuthStatus;
 }
 
 type Action = {
-    setUserDetails: (userDetails: UserDetails) => void;
-    setIsAuthenticated: (isAuthenticated: boolean) => void;
+    setUser: (user: User) => void;
     logout: () => void;
 }
 
 export const useStore = create<State & Action>((set) => ({
-    userDetails: null,
-    isAuthenticated: false,
-    setUserDetails: (userDetails: UserDetails) => set({ userDetails }),
-    setIsAuthenticated: (isAuthenticated: boolean) => set({ isAuthenticated }),
-    logout: () => set({ userDetails: null, isAuthenticated: false }),
+    user: null,
+    status: 'loading',
+    setUser: (user: User) => set({ user, status: 'authenticated' }),
+    logout: () => set({ user: null, status: 'anonymous' }),
 }))

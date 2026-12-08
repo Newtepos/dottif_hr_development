@@ -8,4 +8,5 @@ backend/uploads/
 backend/public/
 coverage/
 *.log
+*.tsbuildinfo
 .DS_Store

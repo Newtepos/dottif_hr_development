@@ -3,9 +3,12 @@ import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
+import { AuditModule } from './audit/audit.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { UsersModule } from './users/users.module.js';
 
 /**
  * In production the built React app is copied to ./public next to dist/,
@@ -30,8 +33,11 @@ const serveFrontend = existsSync(join(frontendDir, 'index.html'))
       validate: validateEnv,
     }),
     PrismaModule,
+    AuditModule,
+    AuthModule,
+    UsersModule,
     ...serveFrontend,
-    // Stage 2+: AuthModule, UsersModule, LeaveModule, ShiftChangeModule, ApprovalsModule, NotificationsModule, AuditModule
+    // Next stages: LeaveModule, ShiftChangeModule, ApprovalsModule, NotificationsModule
   ],
   controllers: [HealthController],
 })

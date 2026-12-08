@@ -4,36 +4,37 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import logo from '../assets/logo.avif';
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { login, isAuthenticated } from '@/utils/auth';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { apiErrorMessage, login } from '@/utils/auth';
 import { useStore } from '@/store';
 
 const Login = () => {
     const navigate = useNavigate();
+    const location = useLocation();
+    const redirectTo = (location.state as { from?: string } | null)?.from ?? '/main';
     const [email, setEmail] = useState<string>(''); 
     const [password, setPassword] = useState<string>('');
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [error, setError] = useState<string>('');
-    const { isAuthenticated: storeIsAuthenticated } = useStore();
+    const { status } = useStore();
 
     useEffect(() => {
-        // If user is already authenticated, redirect to main page
-        if (storeIsAuthenticated || isAuthenticated()) {
-            navigate('/main');
+        // Already signed in: go straight in
+        if (status === 'authenticated') {
+            navigate(redirectTo, { replace: true });
         }
-    }, [navigate, storeIsAuthenticated]);
+    }, [navigate, status, redirectTo]);
 
-    const handleLogin: React.MouseEventHandler<HTMLButtonElement> = async (e) => {
+    const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
         setError('');
         
         try {
             await login(email, password);
-            navigate('/main');
-        } catch (error: any) {
-            console.error('Login error:', error);
-            setError(error.response?.data?.message || 'Login failed. Please try again.');
+            navigate(redirectTo, { replace: true });
+        } catch (error) {
+            setError(apiErrorMessage(error, 'Login failed. Please try again.'));
         } finally {
             setIsLoading(false);
         }
@@ -58,10 +59,12 @@ const Login = () => {
                         {error}
                     </div>
                 )}
+                <form onSubmit={handleLogin}>
                 <div className="email-wrapper flex flex-col gap-2 mt-[20px]">
                     <div className="text-[#2F2F2F] text-[12px] font-bold">Email Account</div>
                     <Input 
-                        type="email" 
+                        type="email"
+                        autoComplete="username" 
                         placeholder="Please enter your email" 
                         value={email} 
                         onChange={(e) => setEmail(e.target.value)}
@@ -71,21 +74,23 @@ const Login = () => {
                 <div className="password-wrapper flex flex-col gap-2 mt-[18px]">
                     <div className="text-[#2F2F2F] text-[12px] font-bold">Password</div>
                     <Input 
-                        type="password" 
+                        type="password"
+                        autoComplete="current-password" 
                         placeholder="Please enter your password" 
                         value={password} 
                         onChange={(e) => setPassword(e.target.value)}
                         disabled={isLoading}
                     />
                 </div>
-                <div className="forgot-password text-[#59554D] text-[12px] mt-[10px] underline">Forgot Password?</div>
+                <div className="forgot-password text-[#59554D] text-[12px] mt-[10px]">Forgot your password? Ask your administrator to reset it.</div>
                 <Button 
+                    type="submit"
                     className="w-full mt-[30px] bg-[#F6F1E8] text-[#3F3A31] font-bold text-[16px] h-[50px] rounded-[12px] hover:text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" 
-                    onClick={handleLogin}
                     disabled={isLoading || !email || !password}
                 >
                     {isLoading ? 'Logging in...' : 'Login'}
                 </Button>
+                </form>
             </div>
         </div>
     </div>

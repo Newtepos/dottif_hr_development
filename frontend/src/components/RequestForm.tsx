@@ -40,7 +40,7 @@ const RequestForm = () => {
     const [useLeaveDays, setUseLeaveDays] = useState<number>(0);
     const tabMenu : tabMenuType[] = ['Leave', 'Shift Change'];
 
-    const { userDetails } = useStore();
+    const { user } = useStore();
 
 
     const LeaveFormMenu : form = [
@@ -170,7 +170,7 @@ const RequestForm = () => {
         
         // Create FormData for file upload support
         const formData = new FormData();
-        formData.append('userId', userDetails?.userId?.toString() || '');
+        formData.append('userId', user?.id?.toString() || '');
         formData.append('startDate', data["leaveDate"].from.toISOString());
         formData.append('endDate', data["leaveDate"].to.toISOString());
         formData.append('daysRequested', daysRequested.toString());

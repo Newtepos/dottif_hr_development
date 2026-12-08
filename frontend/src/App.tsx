@@ -1,19 +1,23 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Login from './pages/Login'
 import Main from './pages/Main'
 import RequestMangement from './pages/RequestMangement'
 import LeaveApproval from './pages/LeaveApproval'
+import AccessDenied from './pages/AccessDenied'
+import EmployeeList from './pages/admin/EmployeeList'
+import EmployeeForm from './pages/admin/EmployeeForm'
 import ProtectedRoute from './components/ProtectedRoute'
-import { initializeAuthFromCookies } from './utils/auth'
+import AppLayout from './components/AppLayout'
+import { loadSession } from './utils/auth'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './App.css'
 
 function App() {
-  const queryClient = new QueryClient();
+  const [queryClient] = useState(() => new QueryClient());
 
   useEffect(() => {
-    initializeAuthFromCookies();
+    loadSession();
   }, []);
 
   return (
@@ -21,35 +25,33 @@ function App() {
       <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
-        <Route 
-          path="/main" 
-          element={
-            <ProtectedRoute>
-              <Main />
-            </ProtectedRoute>
-          } 
-        />
-        <Route 
-          path="/leave-request" 
-          element={
-            <ProtectedRoute>
-              <RequestMangement />
-            </ProtectedRoute>
-          } 
-        />
-        <Route 
-          path="/leave-approval" 
-          element={
-            <ProtectedRoute>
-              <LeaveApproval />
-            </ProtectedRoute>
-          } 
-        />
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+            <Route path="/main" element={<Main />} />
+            <Route path="/leave-request" element={<RequestMangement />} />
+            <Route
+              path="/leave-approval"
+              element={<ProtectedRoute roles={['SUPERVISOR', 'ADMIN']}><LeaveApproval /></ProtectedRoute>}
+            />
+            <Route
+              path="/admin/employees"
+              element={<ProtectedRoute roles={['ADMIN']}><EmployeeList /></ProtectedRoute>}
+            />
+            <Route
+              path="/admin/employees/new"
+              element={<ProtectedRoute roles={['ADMIN']}><EmployeeForm /></ProtectedRoute>}
+            />
+            <Route
+              path="/admin/employees/:id"
+              element={<ProtectedRoute roles={['ADMIN']}><EmployeeForm /></ProtectedRoute>}
+            />
+            <Route path="/access-denied" element={<AccessDenied />} />
+          </Route>
+          <Route path="/" element={<Navigate to="/main" replace />} />
+          <Route path="*" element={<Navigate to="/main" replace />} />
         </Routes>
       </Router>
     </QueryClientProvider>
-  ) 
+  )
 }
 
 export default App

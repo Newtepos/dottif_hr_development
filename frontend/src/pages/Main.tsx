@@ -1,36 +1,40 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useStore } from "@/store";
-import { logout } from "@/utils/auth";
-import { Button } from "@/components/ui/button";
-import type { UserDetails } from "@/types/auth";
+import { ROLE_LABELS } from "@/types/auth";
 
+// Stage 6 replaces this with the employee dashboard (balances, credits, pending requests).
 const Main = () => {
-  const navigate = useNavigate();
-  const { userDetails } = useStore();
-  const { name } = userDetails as UserDetails;
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
+  const { user } = useStore();
+  if (!user) return null;
 
   return (
-    <div className="main-container p-8">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold">Welcome to the Main Page</h1>
-          <p className="text-lg text-gray-600">Hello, {name}!</p>
-        </div>
-        <Button 
-          onClick={handleLogout}
-          className="bg-red-500 hover:bg-red-600 text-white"
-        >
-          Logout
-        </Button>
+    <div className="p-4 md:p-8 max-w-5xl w-full mx-auto">
+      <h1 className="text-2xl md:text-3xl font-bold text-[#2F2F2F]">Hello, {user.firstName}</h1>
+      <p className="text-[#59554D] mt-1">
+        {ROLE_LABELS[user.role]}
+        {user.position ? ` · ${user.position}` : ''}
+        {user.supervisor ? ` · Supervisor: ${user.supervisor.firstName} ${user.supervisor.lastName}` : ''}
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2 mt-8">
+        <Link to="/leave-request" className="rounded-xl border border-[#E5E0D6] bg-white p-5 hover:shadow-md transition-shadow">
+          <div className="font-semibold text-[#2F2F2F]">Request leave</div>
+          <div className="text-sm text-[#59554D] mt-1">Annual, Business, Medical or Shift Change leave</div>
+        </Link>
+        {(user.role === 'SUPERVISOR' || user.role === 'ADMIN') && (
+          <Link to="/leave-approval" className="rounded-xl border border-[#E5E0D6] bg-white p-5 hover:shadow-md transition-shadow">
+            <div className="font-semibold text-[#2F2F2F]">Approvals</div>
+            <div className="text-sm text-[#59554D] mt-1">Review requests from your team</div>
+          </Link>
+        )}
+        {user.role === 'ADMIN' && (
+          <Link to="/admin/employees" className="rounded-xl border border-[#E5E0D6] bg-white p-5 hover:shadow-md transition-shadow">
+            <div className="font-semibold text-[#2F2F2F]">Employees</div>
+            <div className="text-sm text-[#59554D] mt-1">Create accounts, assign supervisors and roles</div>
+          </Link>
+        )}
       </div>
-      <p className="text-gray-700">This is your main application page after login.</p>
     </div>
   );
 };
 
-export default Main; 
+export default Main;

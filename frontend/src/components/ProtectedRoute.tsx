@@ -1,26 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useStore } from '@/store';
+import type { Role } from '@/types/auth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
+  /** Roles allowed on this page. Omit to allow any signed-in user. The API enforces the same rules. */
+  roles?: Role[];
 }
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { isAuthenticated } = useStore();
-  const [isLoading, setIsLoading] = useState(true);
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, roles }) => {
+  const { status, user } = useStore();
+  const location = useLocation();
 
-  useEffect(() => {
-    // Give the app time to initialize auth state from cookies
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 100);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Show loading state while app initializes authentication
-  if (isLoading) {
+  if (status === 'loading') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-lg">Loading...</div>
@@ -28,13 +20,15 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     );
   }
 
-  // Redirect to login if not authenticated
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+  if (status === 'anonymous' || !user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  // Render protected content if authenticated
+  if (roles && !roles.includes(user.role)) {
+    return <Navigate to="/access-denied" replace />;
+  }
+
   return <>{children}</>;
 };
 
-export default ProtectedRoute; 
+export default ProtectedRoute;

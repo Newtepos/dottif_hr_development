@@ -46,6 +46,18 @@ npm run dev           # API on :3000, web on :5173
 Demo accounts (password `ChangeMe123!`, from `SEED_PASSWORD`):
 `admin@dottif.local`, `supervisor@dottif.local`, `senior@dottif.local`, `junior@dottif.local`, `newhire@dottif.local`.
 
+Roles: **Employee** (own requests), **Supervisor** (+ approvals for their team), **Administrator** (+ Employees page).
+Sessions use an httpOnly cookie that lasts 8 hours. Deactivated users are signed out on their next request.
+
+## Tests
+
+```bash
+npm test
+```
+
+The API tests run against a separate database, your `DATABASE_URL` name plus `_test` (for example `dottif_leave_test`).
+It is created, migrated, emptied and seeded automatically; your dev data is never touched.
+
 ## Changing the database
 
 1. Edit `backend/prisma/schema.prisma`
@@ -81,7 +93,12 @@ backend/
   src/config/env.ts           every environment variable, validated at startup
   src/prisma/                 shared Prisma client
   src/health/                 GET /api/health
+  src/auth/                   login, logout, /auth/me, guards (@Public, @Roles)
+  src/users/                  employee management (admin), team (supervisor), AccessService
+  src/audit/                  audit log writer
   src/database/seed.ts        leave types + demo users
 frontend/
-  src/                        React app (pages, components, utils)
+  src/pages/                  Login, Main, Request Leave, Approvals, admin/Employees, Access Denied
+  src/components/AppLayout    role-based menu
+  src/api/                    API calls
 ```
