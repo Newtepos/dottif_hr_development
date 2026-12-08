@@ -7,12 +7,13 @@ import path from 'path'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    host: '0.0.0.0',
     port: 5173,
     strictPort: true,
-    watch: {
-      usePolling: true
-    }
+    // In development, Vite forwards /api to the NestJS server, so the browser
+    // sees one origin, exactly like production (no CORS, cookies just work).
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
   },
   resolve: {
     alias: {

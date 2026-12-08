@@ -1,7 +1,11 @@
-node_modules
+node_modules/
+dist/
 .env
-package-lock.json
-/backend/dist
-
-
-/generated/prisma
+.env.*
+!.env.example
+backend/src/generated/
+backend/uploads/
+backend/public/
+coverage/
+*.log
+.DS_Store

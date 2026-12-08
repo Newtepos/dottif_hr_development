@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+/** Every environment variable the API reads. Validated once at startup. */
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
+  PORT: z.coerce.number().int().positive().default(3000),
+  DATABASE_URL: z.string().min(1),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  /** Public URL of the app, used for links in emails. */
+  APP_URL: z.string().url().default('http://localhost:5173'),
+
+  /** Email: "smtp" talks to Mailpit locally, "resend" sends real email. */
+  MAIL_DRIVER: z.enum(['smtp', 'resend']).default('smtp'),
+  MAIL_FROM: z.string().default('Dottif Leave <leave@localhost>'),
+  SMTP_HOST: z.string().default('localhost'),
+  SMTP_PORT: z.coerce.number().int().default(1025),
+  RESEND_API_KEY: z.string().optional(),
+
+  /** Attachments: "local" writes to UPLOAD_DIR, "s3" uses any S3-compatible bucket (Cloudflare R2, AWS S3). */
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  UPLOAD_DIR: z.string().default('./uploads'),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default('auto'),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const result = envSchema.safeParse(raw);
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((i) => `  ${i.path.join('.')}: ${i.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment variables:\n${issues}`);
+  }
+  return result.data;
+}

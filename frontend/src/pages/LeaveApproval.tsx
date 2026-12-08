@@ -94,7 +94,8 @@ const LeaveApproval = () => {
         return () => observer.disconnect();
     }, [hasNextPage, isFetchingNextPage, fetchNextPage, allLeaveRequests.length]);
 
-    const onActiveRequest = ({ action }: { action: 'approve' | 'reject' }) => {
+    // TODO(Stage 5): send the approve / reject action to the API.
+    const onActiveRequest = (_: { action: 'approve' | 'reject' }) => {
         if (!activeRequest) return;
 
         const currentActiveRequestIndex = allLeaveRequests.findIndex((request) => request.id === activeRequest);

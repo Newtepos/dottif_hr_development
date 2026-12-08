@@ -1,100 +1,47 @@
+# Local development services.
+#   docker compose up -d                       -> PostgreSQL + Mailpit (run the app with `npm run dev`)
+#   docker compose --profile app up --build    -> also builds and runs the production image, to test the Dockerfile
 services:
-  backend:
-    build:
-      context: .
-      target: backend
-      dockerfile: Dockerfile
-    ports:
-      - "3000:3000"
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    environment:
-      - DATABASE_URL=postgresql://dottif:dottif@db:5432/postgres?schema=public
-      - NODE_ENV=development
-      - JWT_SECRET=juniorsecret
-      - PORT=3000
-      - REDIS_URL=redis://redis:6379
-    command: sh -c "npx prisma migrate deploy && npx prisma generate && npm run dev"
-    develop:
-      watch:
-        - action: sync
-          path: ./backend
-          target: /app/backend
-          ignore:
-            - backend/node_modules/
-            - backend/dist/
-    # networks:
-    #   - prisma-network
-
-  frontend:
-    build:
-      context: .
-      target: frontend
-      dockerfile: Dockerfile
-    ports:
-      - "5173:5173"
-    environment:
-      - HOST=0.0.0.0
-      - PORT=5173
-      - VITE_API_URL=http://localhost:3000
-    depends_on:
-      - backend
-    networks:
-      - prisma-network
-    develop:
-      watch:
-        - action: sync
-          path: ./frontend
-          target: /app/frontend
-          ignore:
-            - frontend/node_modules/
-            - backend/dist/
-    # networks:
-    #   - prisma-network
-
   db:
-    image: postgres
+    image: postgres:17-alpine
     environment:
       POSTGRES_USER: dottif
       POSTGRES_PASSWORD: dottif
-      # POSTGRES_DB: dottif
+      POSTGRES_DB: dottif_leave
     ports:
       - "5432:5432"
     volumes:
-      - dottif_data:/var/lib/postgresql/data
-    command: postgres -c listen_addresses='*'
+      - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dottif"]
+      test: ["CMD-SHELL", "pg_isready -U dottif -d dottif_leave"]
       interval: 5s
       timeout: 5s
-      retries: 5
-    # networks:
-      # - prisma-network
+      retries: 10
 
-  redis:
-    image: redis:7-alpine
+  # Catches every email the app sends. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
     ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    command: redis-server --appendonly yes
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-    # networks:
-      # - prisma-network
+      - "1025:1025" # SMTP
+      - "8025:8025" # web inbox
 
-networks:
-  prisma-network:
-    # driver: bridge
+  app:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:3000"
+    environment:
+      DATABASE_URL: postgresql://dottif:dottif@db:5432/dottif_leave?schema=public
+      JWT_SECRET: local-docker-test-secret-0123456789abcdef
+      APP_URL: http://localhost:8080
+      MAIL_DRIVER: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      STORAGE_DRIVER: local
+      UPLOAD_DIR: /app/uploads
 
 volumes:
-  dottif_data:
-    # driver: local
-  redis_data:
-    # driver: local
+  db_data:

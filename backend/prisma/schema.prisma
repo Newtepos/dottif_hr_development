@@ -1,147 +1,357 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// Dottif Leave Management System - database schema (Phase 0, stages 1-5)
+// Docs: https://pris.ly/d/prisma-schema
+//
+// Conventions
+// - Day amounts (leave) are Decimal(5,1) so half days (0.5) are exact.
+// - Hour amounts (Shift Change) are Decimal(5,1) so 0.5-hour steps are exact.
+// - Calendar dates (leave dates, work dates, start date) use @db.Date: no time zone shifts.
+// - Nothing is hard-deleted: users are deactivated, requests are cancelled.
 
 generator client {
-  provider = "prisma-client-js"
-  output   = "../node_modules/.prisma/client"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
-model User {
-  id        Int      @id @default(autoincrement())
-  email     String   @unique
-  password  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  employees     EmployeeRelation[] @relation("EmployeeToEmployer")
-  employers     EmployeeRelation[] @relation("EmployerToEmployee")
-  userRoles UserRoles[]
-  userDetails UserDetails?
-  leaveBalances LeaveBalance[]
-  leaveRequests LeaveRequest[]
-}
-model UserDetails {
-  id        Int      @id @default(autoincrement())
-  user      User     @relation(fields: [userId], references: [id])
-  userId    Int      @unique
-  name      String?
-  phone     String?
-  address   String?
-  position  String?
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Role {
+  EMPLOYEE
+  SUPERVISOR
+  ADMIN
 }
 
-model LeaveRequest {
-  id        Int   @id @default(autoincrement())
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id])
-  leaveTypeId Int
-  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
-  status LeaveStatus @default(PENDING)
-  startDate DateTime
-  endDate   DateTime
-  daysRequested Float
-  reason    String?
-  attachmentPath String?
-  attachmentOriginalName String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model LeaveBalance {
-  id        Int   @id @default(autoincrement())
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id])
-  totalDays Int      @default(0)
-  usedDays  Int      @default(0)  
-  remainingDays Int   @default(0) 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  leaveTypeId Int
-  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
-}
-
-model LeaveType {
-  id        Int   @id @default(autoincrement())
-  name      String @unique
-  baseDays  Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  leaveBalances LeaveBalance[]
-  leaveRequests LeaveRequest[]
-}
-
-enum LeaveStatus {
+/// Shared by leave requests and Shift Change credit requests (proposal section 10).
+enum RequestStatus {
   PENDING
   APPROVED
   REJECTED
+  CANCELLED
 }
-model EmployeeRelation {
-  id        Int   @id @default(autoincrement())
-  employeeId Int
-  employerId Int
+
+/// The behaviour family of a leave type. Subtypes share their parent's category.
+enum LeaveCategory {
+  ANNUAL
+  BUSINESS
+  MEDICAL
+  SHIFT_CHANGE
+}
+
+/// Which part of a day a request covers. For a single-day request both
+/// startPortion and endPortion carry the same value.
+enum DayPortion {
+  FULL_DAY
+  MORNING
+  AFTERNOON
+}
+
+/// Proposal section 7.3.
+enum CreditStatus {
+  PENDING
+  AVAILABLE
+  RESERVED
+  USED
+  EXPIRED
+  CANCELLED
+}
+
+/// Every movement of a leave balance or a Shift Change credit (proposal section 12).
+enum TransactionType {
+  ALLOCATE // yearly or prorated entitlement allocation
+  RESERVE // pending request holds days / credits
+  RELEASE // pending request rejected or cancelled
+  CONSUME // request approved
+  RESTORE // approved request cancelled by a supervisor
+  ISSUE // Shift Change credit issued on approval
+  EXPIRE // Shift Change credit expired
+  ADJUST // manual admin adjustment (reason required)
+}
+
+// ---------------------------------------------------------------------------
+// People
+// ---------------------------------------------------------------------------
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  position     String?
+  /// Employment start date; drives annual leave entitlement and proration.
+  startDate    DateTime @db.Date
+  role         Role     @default(EMPLOYEE)
+  /// Inactive users cannot log in; their history stays.
+  isActive     Boolean  @default(true)
+  supervisorId Int?
+  supervisor   User?    @relation("Supervision", fields: [supervisorId], references: [id])
+  team         User[]   @relation("Supervision")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  entitlements        LeaveEntitlement[]
+  leaveRequests       LeaveRequest[]       @relation("LeaveRequester")
+  reviewedLeaves      LeaveRequest[]       @relation("LeaveReviewer")
+  cancelledLeaves     LeaveRequest[]       @relation("LeaveCanceller")
+  shiftRequests       ShiftChangeRequest[] @relation("ShiftRequester")
+  reviewedShifts      ShiftChangeRequest[] @relation("ShiftReviewer")
+  cancelledShifts     ShiftChangeRequest[] @relation("ShiftCanceller")
+  shiftCredits        ShiftCredit[]
+  transactions        BalanceTransaction[] @relation("TransactionOwner")
+  actedTransactions   BalanceTransaction[] @relation("TransactionActor")
+  uploadedAttachments Attachment[]
+  auditLogs           AuditLog[]
+
+  @@index([supervisorId])
+}
+
+// ---------------------------------------------------------------------------
+// Leave
+// ---------------------------------------------------------------------------
+
+model LeaveType {
+  id                     Int           @id @default(autoincrement())
+  /// Stable key used in code, e.g. ANNUAL, BUSINESS, MEDICAL, SHIFT_CHANGE.
+  code                   String        @unique
+  name                   String
+  category               LeaveCategory
+  /// Yearly cap in days (Business 6, Medical 30). Null = from entitlement (Annual) or credits (Shift Change).
+  maxDaysPerYear         Decimal?      @db.Decimal(5, 1)
+  requiresReason         Boolean       @default(false)
+  allowsAttachment       Boolean       @default(false)
+  /// Attachment becomes mandatory above this many days (Medical: 3). Null = never mandatory.
+  attachmentRequiredOver Decimal?      @db.Decimal(5, 1)
+  /// Future subtypes (e.g. Business > Training) point at their parent type.
+  parentId               Int?
+  parent                 LeaveType?    @relation("LeaveSubtype", fields: [parentId], references: [id])
+  subtypes               LeaveType[]   @relation("LeaveSubtype")
+  isActive               Boolean       @default(true)
+  sortOrder              Int           @default(0)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  entitlements  LeaveEntitlement[]
+  leaveRequests LeaveRequest[]
+}
+
+/// One balance per user, leave type and leave year (calendar year).
+/// available = allocatedDays - reservedDays - usedDays
+model LeaveEntitlement {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  user          User      @relation(fields: [userId], references: [id])
+  leaveTypeId   Int
+  leaveType     LeaveType @relation(fields: [leaveTypeId], references: [id])
+  year          Int
+  allocatedDays Decimal   @default(0) @db.Decimal(5, 1)
+  reservedDays  Decimal   @default(0) @db.Decimal(5, 1)
+  usedDays      Decimal   @default(0) @db.Decimal(5, 1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  yearSplits   LeaveRequestYearSplit[]
+  transactions BalanceTransaction[]
+
+  /// Prevents duplicate yearly allocation.
+  @@unique([userId, leaveTypeId, year])
+}
+
+model LeaveRequest {
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  user         User          @relation("LeaveRequester", fields: [userId], references: [id])
+  leaveTypeId  Int
+  leaveType    LeaveType     @relation(fields: [leaveTypeId], references: [id])
+  startDate    DateTime      @db.Date
+  endDate      DateTime      @db.Date
+  startPortion DayPortion    @default(FULL_DAY)
+  endPortion   DayPortion    @default(FULL_DAY)
+  /// Working days requested after excluding weekends / holidays.
+  totalDays    Decimal       @db.Decimal(5, 1)
+  reason       String?
+  status       RequestStatus @default(PENDING)
+
+  reviewerId Int?
+  reviewer   User?     @relation("LeaveReviewer", fields: [reviewerId], references: [id])
+  reviewedAt DateTime?
+  /// Rejection reason, when given.
+  reviewNote String?
+
+  cancelledById Int?
+  cancelledBy   User?     @relation("LeaveCanceller", fields: [cancelledById], references: [id])
+  cancelledAt   DateTime?
+  cancelReason  String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Relations
-  employee User @relation("EmployeeToEmployer", fields: [employeeId], references: [id])
-  employer User @relation("EmployerToEmployee", fields: [employerId], references: [id])
+  yearSplits   LeaveRequestYearSplit[]
+  creditUsages ShiftCreditUsage[]
+  attachments  Attachment[]
+  transactions BalanceTransaction[]
 
-  @@unique([employeeId, employerId])
+  @@index([userId, status])
+  @@index([status, createdAt])
 }
 
-model UserRoles {
-  id        Int   @id @default(autoincrement())
-  userId    Int
-  roleId    Int
+/// Days of one request charged to each entitlement year (requests across 1 January).
+model LeaveRequestYearSplit {
+  id             Int              @id @default(autoincrement())
+  leaveRequestId Int
+  leaveRequest   LeaveRequest     @relation(fields: [leaveRequestId], references: [id])
+  entitlementId  Int
+  entitlement    LeaveEntitlement @relation(fields: [entitlementId], references: [id])
+  year           Int
+  days           Decimal          @db.Decimal(5, 1)
+
+  @@unique([leaveRequestId, year])
+}
+
+model Holiday {
+  id        Int      @id @default(autoincrement())
+  date      DateTime @unique @db.Date
+  name      String
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Shift Change
+// ---------------------------------------------------------------------------
+
+/// An employee's request to turn extra working hours into credit.
+model ShiftChangeRequest {
+  id       Int           @id @default(autoincrement())
+  userId   Int
+  user     User          @relation("ShiftRequester", fields: [userId], references: [id])
+  workDate DateTime      @db.Date
+  /// Extra hours worked, in 0.5 steps.
+  hours    Decimal       @db.Decimal(5, 1)
+  details  String?
+  status   RequestStatus @default(PENDING)
+
+  reviewerId Int?
+  reviewer   User?     @relation("ShiftReviewer", fields: [reviewerId], references: [id])
+  reviewedAt DateTime?
+  reviewNote String?
+
+  cancelledById Int?
+  cancelledBy   User?     @relation("ShiftCanceller", fields: [cancelledById], references: [id])
+  cancelledAt   DateTime?
+  cancelReason  String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id])
-  role      Roles    @relation(fields: [roleId], references: [id])
+
+  credit       ShiftCredit?
+  transactions BalanceTransaction[]
+
+  @@index([userId, status])
 }
 
-model Roles {
-  id        Int   @id @default(autoincrement())
-  role      String
+/// Credit issued when a ShiftChangeRequest is approved. Expires one month after approval.
+model ShiftCredit {
+  id                   Int                @id @default(autoincrement())
+  userId               Int
+  user                 User               @relation(fields: [userId], references: [id])
+  shiftChangeRequestId Int                @unique
+  shiftChangeRequest   ShiftChangeRequest @relation(fields: [shiftChangeRequestId], references: [id])
+  hours                Decimal            @db.Decimal(5, 1)
+  status               CreditStatus       @default(AVAILABLE)
+  issuedAt             DateTime
+  expiresAt            DateTime
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  usages       ShiftCreditUsage[]
+  transactions BalanceTransaction[]
+
+  @@index([userId, status, expiresAt])
+  @@index([status, expiresAt])
+}
+
+/// Which credits a Shift Change Leave request reserved or used.
+model ShiftCreditUsage {
+  id             Int          @id @default(autoincrement())
+  creditId       Int
+  credit         ShiftCredit  @relation(fields: [creditId], references: [id])
+  leaveRequestId Int
+  leaveRequest   LeaveRequest @relation(fields: [leaveRequestId], references: [id])
+  hours          Decimal      @db.Decimal(5, 1)
+  createdAt      DateTime     @default(now())
+
+  @@unique([creditId, leaveRequestId])
+}
+
+// ---------------------------------------------------------------------------
+// Ledger, files, audit
+// ---------------------------------------------------------------------------
+
+/// Append-only ledger: every balance or credit change, so balances can be traced.
+model BalanceTransaction {
+  id     Int             @id @default(autoincrement())
+  userId Int
+  user   User            @relation("TransactionOwner", fields: [userId], references: [id])
+  type   TransactionType
+  /// Days for leave entitlements, hours for Shift Change credits. Signed: negative reduces availability.
+  amount Decimal         @db.Decimal(6, 1)
+  note   String?
+
+  entitlementId        Int?
+  entitlement          LeaveEntitlement?   @relation(fields: [entitlementId], references: [id])
+  creditId             Int?
+  credit               ShiftCredit?        @relation(fields: [creditId], references: [id])
+  leaveRequestId       Int?
+  leaveRequest         LeaveRequest?       @relation(fields: [leaveRequestId], references: [id])
+  shiftChangeRequestId Int?
+  shiftChangeRequest   ShiftChangeRequest? @relation(fields: [shiftChangeRequestId], references: [id])
+
+  /// Who caused it; null for system jobs (expiry, yearly allocation).
+  actorId   Int?
+  actor     User?    @relation("TransactionActor", fields: [actorId], references: [id])
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  rolePermissions RolePermissions[]
-  userRoles UserRoles[]
+
+  @@index([userId, createdAt])
+  @@index([entitlementId])
+  @@index([creditId])
 }
 
-model Permissions {
-  id        Int   @id @default(autoincrement())
-  name      String   @unique
-  description String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  rolePermissions RolePermissions[]
+/// Business / Medical Leave evidence (PNG, JPEG, PDF). The file lives in storage under storageKey.
+model Attachment {
+  id             Int           @id @default(autoincrement())
+  leaveRequestId Int?
+  leaveRequest   LeaveRequest? @relation(fields: [leaveRequestId], references: [id])
+  storageKey     String        @unique
+  originalName   String
+  mimeType       String
+  sizeBytes      Int
+  uploadedById   Int
+  uploadedBy     User          @relation(fields: [uploadedById], references: [id])
+  createdAt      DateTime      @default(now())
+
+  @@index([leaveRequestId])
 }
 
-model RolePermissions {
-  id        Int   @id @default(autoincrement())
-  roleId    Int
-  permissionId Int
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  role      Roles    @relation(fields: [roleId], references: [id])
-  permission Permissions @relation(fields: [permissionId], references: [id])
-  
-  @@unique([roleId, permissionId])
+/// Who did what, when (proposal section 14).
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  /// Null for system jobs.
+  actorId    Int?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  /// e.g. LEAVE_REQUEST_SUBMITTED, LEAVE_REQUEST_APPROVED, USER_DEACTIVATED, CREDIT_EXPIRED
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
 }
-
-
-
-
-
-
-

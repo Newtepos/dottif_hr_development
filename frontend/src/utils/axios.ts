@@ -1,7 +1,9 @@
 import axios from 'axios';
 import { getCookie, deleteCookie, isTokenExpired } from './auth';
+import { useStore } from '../store';
 
-const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+// Same origin in dev (Vite proxy) and production (NestJS serves the app).
+const apiUrl = '/api';
 
 const axiosInstance = axios.create({
     baseURL: apiUrl,
@@ -35,8 +37,7 @@ axiosInstance.interceptors.response.use(
             // Token is invalid or expired
             deleteCookie('token');
             // Clear store state
-            const { logout } = require('../store').useStore.getState();
-            logout();
+            useStore.getState().logout();
             // Redirect to login
             window.location.href = '/login';
         }
