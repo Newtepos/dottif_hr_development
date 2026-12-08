@@ -13,7 +13,12 @@ export type AuditAction =
   | 'LEAVE_REQUEST_CANCELLED'
   | 'ENTITLEMENT_ADJUSTED'
   | 'HOLIDAY_CREATED'
-  | 'HOLIDAY_DELETED';
+  | 'HOLIDAY_DELETED'
+  | 'SHIFT_CHANGE_SUBMITTED'
+  | 'SHIFT_CHANGE_CANCELLED'
+  | 'SHIFT_CHANGE_APPROVED'
+  | 'SHIFT_CHANGE_REJECTED'
+  | 'SHIFT_CREDIT_CANCELLED';
 
 export interface AuditEntry {
   /** Who did it; null for system jobs. */

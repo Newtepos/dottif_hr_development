@@ -47,6 +47,8 @@ export type LeaveRequest = {
   cancelledBy: PersonRef | null;
   yearSplits: { year: number; days: number }[];
   attachments: { id: number; originalName: string; mimeType: string; sizeBytes: number; createdAt: string }[];
+  /** Shift Change Leave: the credits holding or paying for this request. */
+  creditUsages: { creditId: number; hours: number; workDate: string; validUntil: string }[];
 };
 
 export type LeavePreview = {
@@ -54,6 +56,8 @@ export type LeavePreview = {
   days: { date: string; amount: number }[];
   years: { year: number; days: number; available: number; enough: boolean }[];
   attachmentRequired: boolean;
+  /** Present for Shift Change Leave, which is paid in credit hours. */
+  credits?: { hoursPerDay: number; hoursNeeded: number; availableHours: number; enough: boolean };
 };
 
 export type Holiday = { id: number; date: string; name: string };

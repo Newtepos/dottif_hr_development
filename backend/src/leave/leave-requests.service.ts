@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { detectAllowedType, MAX_ATTACHMENT_BYTES } from '../storage/file-type.js';
 import { StorageService } from '../storage/storage.service.js';
 import { AccessService } from '../users/access.service.js';
+import { ShiftCreditService } from '../shift/shift-credit.service.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
 import { countLeaveDays, type DayCountResult, formatDate, LeaveDateError, parseDate } from './leave-calendar.js';
 import type { CancelInput, LeaveRequestInput } from './leave.schemas.js';
@@ -38,6 +39,10 @@ export const leaveRequestSelect = {
   cancelledBy: { select: { id: true, firstName: true, lastName: true } },
   yearSplits: { select: { year: true, days: true }, orderBy: { year: 'asc' } },
   attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } },
+  creditUsages: {
+    select: { hours: true, credit: { select: { id: true, expiresAt: true, shiftChangeRequest: { select: { workDate: true } } } } },
+    orderBy: { creditId: 'asc' },
+  },
 } satisfies Prisma.LeaveRequestSelect;
 
 type LeaveRequestRow = Prisma.LeaveRequestGetPayload<{ select: typeof leaveRequestSelect }>;
@@ -49,6 +54,12 @@ export const toLeaveView = (r: LeaveRequestRow) => ({
   endDate: formatDate(r.endDate),
   totalDays: Number(r.totalDays),
   yearSplits: r.yearSplits.map((s) => ({ year: s.year, days: Number(s.days) })),
+  creditUsages: r.creditUsages.map((u) => ({
+    creditId: u.credit.id,
+    hours: Number(u.hours),
+    workDate: formatDate(u.credit.shiftChangeRequest.workDate),
+    validUntil: formatDate(new Date(u.credit.expiresAt.getTime() - 1)),
+  })),
 });
 
 const ACTIVE_STATUSES: RequestStatus[] = [RequestStatus.PENDING, RequestStatus.APPROVED];
@@ -62,6 +73,7 @@ export class LeaveRequestsService {
     private readonly storage: StorageService,
     private readonly access: AccessService,
     private readonly config: ConfigService<Env, true>,
+    private readonly credits: ShiftCreditService,
   ) {}
 
   leaveTypes() {
@@ -85,6 +97,19 @@ export class LeaveRequestsService {
   /** Day count and balance check without saving: drives the live summary in the request form. */
   async preview(user: AuthUser, input: LeaveRequestInput) {
     const { type, count } = await this.validate(user, input, false);
+    if (type.category === LeaveCategory.SHIFT_CHANGE) {
+      const hoursNeeded = count.totalDays * this.credits.hoursPerDay;
+      const usable = await this.credits.usable(user.id);
+      const selected = input.creditIds ? usable.filter((c) => input.creditIds!.includes(c.id)) : usable;
+      const availableHours = selected.reduce((s, c) => s + c.availableHours, 0);
+      return {
+        totalDays: count.totalDays,
+        days: count.days,
+        years: [],
+        attachmentRequired: false,
+        credits: { hoursPerDay: this.credits.hoursPerDay, hoursNeeded, availableHours, enough: availableHours >= hoursNeeded },
+      };
+    }
     const years = Object.keys(count.byYear).map(Number);
     const balances = await Promise.all(
       years.map(async (year) => {
@@ -138,7 +163,17 @@ export class LeaveRequestsService {
           },
         });
 
-        for (const [yearKey, days] of Object.entries(count.byYear)) {
+        if (type.category === LeaveCategory.SHIFT_CHANGE) {
+          await this.credits.reserveForLeave(tx, {
+            userId: user.id,
+            hours: count.totalDays * this.credits.hoursPerDay,
+            leaveRequestId: request.id,
+            actorId: user.id,
+            creditIds: input.creditIds,
+          });
+        }
+
+        for (const [yearKey, days] of Object.entries(type.category === LeaveCategory.SHIFT_CHANGE ? {} : count.byYear)) {
           const year = Number(yearKey);
           await this.balances.ensureYear(user.id, year, tx);
           const entitlement = await tx.leaveEntitlement.findUniqueOrThrow({
@@ -252,6 +287,7 @@ export class LeaveRequestsService {
           },
         });
       }
+      await this.credits.releaseForLeave(tx, id, user.id, 'Cancelled by employee');
       await this.audit.log(
         {
           actorId: user.id,
@@ -285,9 +321,6 @@ export class LeaveRequestsService {
   private async validate(user: AuthUser, input: LeaveRequestInput, strict: boolean) {
     const type = await this.prisma.leaveType.findUnique({ where: { id: input.leaveTypeId } });
     if (!type || !type.isActive) throw new BadRequestException('Unknown leave type');
-    if (type.category === LeaveCategory.SHIFT_CHANGE) {
-      throw new BadRequestException('Shift Change Leave uses Shift Change credits and is not available yet');
-    }
     if (strict && type.requiresReason && !input.reason) {
       throw new BadRequestException(`A reason is required for ${type.name}`);
     }

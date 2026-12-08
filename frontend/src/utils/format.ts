@@ -1,3 +1,4 @@
+import type { CreditStatus } from '@/types/shift';
 import type { DayPortion, RequestStatus } from '@/types/leave';
 
 /** 'YYYY-MM-DD' -> '1 Mar 2027' (no time zone shift). */
@@ -39,5 +40,25 @@ export const STATUS_LABEL: Record<RequestStatus, string> = {
   PENDING: 'Pending',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+};
+
+export const formatHours = (h: number) => `${h} ${h === 1 ? 'hour' : 'hours'}`;
+
+export const CREDIT_STYLE: Record<CreditStatus, string> = {
+  PENDING: 'bg-amber-100 text-amber-800',
+  AVAILABLE: 'bg-green-100 text-green-800',
+  RESERVED: 'bg-blue-100 text-blue-800',
+  USED: 'bg-gray-200 text-gray-700',
+  EXPIRED: 'bg-red-100 text-red-800',
+  CANCELLED: 'bg-gray-200 text-gray-500',
+};
+
+export const CREDIT_LABEL: Record<CreditStatus, string> = {
+  PENDING: 'Pending',
+  AVAILABLE: 'Available',
+  RESERVED: 'Reserved',
+  USED: 'Used',
+  EXPIRED: 'Expired',
   CANCELLED: 'Cancelled',
 };

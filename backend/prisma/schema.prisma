@@ -262,7 +262,12 @@ model ShiftCredit {
   user                 User               @relation(fields: [userId], references: [id])
   shiftChangeRequestId Int                @unique
   shiftChangeRequest   ShiftChangeRequest @relation(fields: [shiftChangeRequestId], references: [id])
+  /// Hours earned. available = hours - reservedHours - usedHours (while not expired).
   hours                Decimal            @db.Decimal(5, 1)
+  /// Held by pending Shift Change Leave requests.
+  reservedHours        Decimal            @default(0) @db.Decimal(5, 1)
+  /// Taken by approved Shift Change Leave requests.
+  usedHours            Decimal            @default(0) @db.Decimal(5, 1)
   status               CreditStatus       @default(AVAILABLE)
   issuedAt             DateTime
   expiresAt            DateTime

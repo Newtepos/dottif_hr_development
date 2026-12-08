@@ -16,6 +16,15 @@ export const leaveRequestSchema = z.object({
     .max(1000)
     .optional()
     .transform((v) => (v ? v : undefined)),
+  /** Shift Change Leave only: credits to use, as "3,7" (multipart) or [3, 7]. Empty = soonest-expiring first. */
+  creditIds: z
+    .union([z.string(), z.array(z.coerce.number())])
+    .optional()
+    .transform((v) => {
+      if (v === undefined || v === '') return undefined;
+      const ids = (Array.isArray(v) ? v : v.split(',')).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      return ids.length ? ids : undefined;
+    }),
 });
 export type LeaveRequestInput = z.infer<typeof leaveRequestSchema>;
 

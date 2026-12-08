@@ -59,6 +59,15 @@ Sessions use an httpOnly cookie that lasts 8 hours. Deactivated users are signed
 - Balances for a year are created automatically the first time they're needed. Admins can also create them for everyone with **Allocate**.
 - Every balance change is kept in a history (allocation, reserve, release, use, adjustment with reason) on the **Leave Balances** page.
 
+## Shift Change credits (Stage 4)
+
+- Employees claim extra hours worked (Request Leave → **Shift Change** tab): a past work date, 0.5 to 24 hours in 0.5 steps, optional details.
+- When the assigned supervisor approves, a credit is issued. It's valid through the same date next month (`SHIFT_CREDIT_VALID_MONTHS`), then expires automatically.
+- **Shift Change Leave** is paid in credit hours: 8 hours = 1 day, 4 hours = half a day (`SHIFT_HOURS_PER_DAY`). Credits that expire soonest are used first, unless the employee ticks specific credits.
+- Submitting holds (reserves) the hours. Cancelling or rejecting gives them back, unless the credit has expired in the meantime. A credit that expires while held is still used if the leave is approved.
+- Admins see everyone's credits and each credit's history on **Shift Credits**, and can cancel a credit with a reason.
+- Approving and rejecting claims is available in the API now (`POST /api/shift-change-requests/:id/approve` and `/reject`). The supervisor screen and emails come in Stage 5.
+
 ## Tests
 
 ```bash
@@ -107,11 +116,12 @@ backend/
   src/users/                  employee management (admin), team (supervisor), AccessService
   src/audit/                  audit log writer
   src/leave/                  leave requests, balances + history, holidays, day counting rules
+  src/shift/                  Shift Change claims, credits (issue, reserve, expiry) and their history
   src/storage/                attachments (local folder in dev, S3/R2 in production)
   src/database/seed.ts        leave types + demo users
 frontend/
   src/pages/                  Login, Main, Request Leave, My Requests, Approvals, Access Denied
-  src/pages/admin/            Employees, Leave Balances, Holidays
+  src/pages/admin/            Employees, Leave Balances, Shift Credits, Holidays
   src/components/AppLayout    role-based menu
   src/api/                    API calls
 ```

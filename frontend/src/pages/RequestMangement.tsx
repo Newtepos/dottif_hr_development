@@ -3,9 +3,11 @@ import loginBackground from '../assets/login-background.png';
 import RequestForm from '../components/RequestForm';
 import BalanceSummary from '../components/BalanceSummary';
 import { leaveApi } from '@/api/leave';
+import { shiftApi } from '@/api/shift';
 
 const RequestMangement = () => {
   const { data } = useQuery({ queryKey: ['my-balances'], queryFn: () => leaveApi.myBalances() });
+  const { data: credits } = useQuery({ queryKey: ['my-credits'], queryFn: shiftApi.myCredits });
 
   return (
     <div
@@ -13,8 +15,8 @@ const RequestMangement = () => {
       style={{ backgroundImage: `url(${loginBackground})` }}
     >
       {data && (
-        <div className="w-full max-w-3xl">
-          <BalanceSummary balances={data.balances} year={data.year} />
+        <div className="w-full max-w-4xl">
+          <BalanceSummary balances={data.balances} year={data.year} credits={credits} />
         </div>
       )}
       <RequestForm />

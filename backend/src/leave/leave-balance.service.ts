@@ -10,7 +10,7 @@ import { annualEntitlement } from './leave-calendar.js';
 
 type Tx = Prisma.TransactionClient;
 
-/** Leave types that have a yearly balance. Shift Change Leave uses credits instead (Stage 4). */
+/** Leave types that have a yearly balance. Shift Change Leave uses credits instead (src/shift). */
 const BALANCE_CATEGORIES: LeaveCategory[] = [LeaveCategory.ANNUAL, LeaveCategory.BUSINESS, LeaveCategory.MEDICAL];
 
 const entitlementInclude = {

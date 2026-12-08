@@ -9,6 +9,7 @@ import EmployeeList from './pages/admin/EmployeeList'
 import EmployeeForm from './pages/admin/EmployeeForm'
 import LeaveBalances from './pages/admin/LeaveBalances'
 import Holidays from './pages/admin/Holidays'
+import ShiftCredits from './pages/admin/ShiftCredits'
 import MyRequests from './pages/MyRequests'
 import ProtectedRoute from './components/ProtectedRoute'
 import AppLayout from './components/AppLayout'
@@ -55,6 +56,10 @@ function App() {
             <Route
               path="/admin/holidays"
               element={<ProtectedRoute roles={['ADMIN']}><Holidays /></ProtectedRoute>}
+            />
+            <Route
+              path="/admin/shift-credits"
+              element={<ProtectedRoute roles={['ADMIN']}><ShiftCredits /></ProtectedRoute>}
             />
             <Route path="/access-denied" element={<AccessDenied />} />
           </Route>

@@ -8,6 +8,8 @@ export type LeaveRequestFields = {
   startPortion: DayPortion;
   endPortion: DayPortion;
   reason?: string;
+  /** Shift Change Leave: credits to use, comma separated. Empty = soonest-expiring first. */
+  creditIds?: string;
 };
 
 export type EmployeeBalances = {

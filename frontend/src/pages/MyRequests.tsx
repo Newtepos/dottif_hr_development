@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Paperclip, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,10 +7,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import StatusBadge from '@/components/StatusBadge';
 import BalanceSummary from '@/components/BalanceSummary';
+import TabSelector from '@/components/TabSelector';
+import ShiftClaimList from '@/components/ShiftClaimList';
+import CreditList from '@/components/CreditList';
 import { leaveApi } from '@/api/leave';
+import { shiftApi } from '@/api/shift';
 import type { LeaveRequest, RequestStatus } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDateTime, formatDays, formatRange } from '@/utils/format';
+import { formatDateTime, formatDay, formatDays, formatHours, formatRange } from '@/utils/format';
+
+const TABS = { leave: 'Leave', shift: 'Shift Change claims', credits: 'Credits' } as const;
+type TabKey = keyof typeof TABS;
+type TabLabel = (typeof TABS)[TabKey];
 
 const Detail = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div>
@@ -41,6 +49,11 @@ const RequestRow = ({ request, onCancel }: { request: LeaveRequest; onCancel: (r
           <Detail label="Submitted">{formatDateTime(r.createdAt)}</Detail>
           {r.yearSplits.length > 1 && (
             <Detail label="Charged to">{r.yearSplits.map((s) => `${s.year}: ${formatDays(s.days)}`).join(', ')}</Detail>
+          )}
+          {r.creditUsages.length > 0 && (
+            <Detail label="Credits">
+              {r.creditUsages.map((u) => `${formatHours(u.hours)} from ${formatDay(u.workDate)}`).join(', ')}
+            </Detail>
           )}
           {r.reason && <Detail label="Reason">{r.reason}</Detail>}
           {r.attachments.length > 0 && (
@@ -89,11 +102,19 @@ const MyRequests = () => {
   const [status, setStatus] = useState<RequestStatus | 'ALL'>('ALL');
   const [cancelling, setCancelling] = useState<LeaveRequest | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [params, setParams] = useSearchParams();
+  const tab: TabKey = (params.get('tab') as TabKey) in TABS ? (params.get('tab') as TabKey) : 'leave';
+  const setTab = (label: TabLabel) => {
+    const key = (Object.keys(TABS) as TabKey[]).find((k) => TABS[k] === label)!;
+    setParams(key === 'leave' ? {} : { tab: key }, { replace: true });
+  };
+  const { data: credits } = useQuery({ queryKey: ['my-credits'], queryFn: shiftApi.myCredits });
 
   const { data: balances } = useQuery({ queryKey: ['my-balances'], queryFn: () => leaveApi.myBalances() });
   const { data: requests, isLoading, error } = useQuery({
     queryKey: ['my-requests', status],
     queryFn: () => leaveApi.mine(status === 'ALL' ? undefined : status),
+    enabled: tab === 'leave',
   });
 
   const cancel = useMutation({
@@ -103,6 +124,7 @@ const MyRequests = () => {
       setCancelReason('');
       queryClient.invalidateQueries({ queryKey: ['my-requests'] });
       queryClient.invalidateQueries({ queryKey: ['my-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['my-credits'] });
     },
   });
 
@@ -119,11 +141,13 @@ const MyRequests = () => {
 
       {balances && (
         <div className="mt-6">
-          <BalanceSummary balances={balances.balances} year={balances.year} />
+          <BalanceSummary balances={balances.balances} year={balances.year} credits={credits} />
         </div>
       )}
 
-      <div className="flex justify-end mt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mt-6">
+        <TabSelector tab={TABS[tab]} tabMenu={Object.values(TABS)} setActiveTab={setTab} />
+        {tab !== 'credits' && (
         <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
           <SelectTrigger className="w-[170px] bg-white">
             <SelectValue />
@@ -136,15 +160,25 @@ const MyRequests = () => {
             <SelectItem value="CANCELLED">Cancelled</SelectItem>
           </SelectContent>
         </Select>
+        )}
       </div>
 
-      {error && <div className="mt-4 bg-red-100 border border-red-300 text-red-700 px-3 py-2 rounded">{apiErrorMessage(error)}</div>}
-
-      <div className="mt-3 bg-white rounded-xl border border-[#E5E0D6] overflow-hidden">
-        {isLoading && <div className="px-4 py-8 text-center text-[#919191]">Loading...</div>}
-        {requests?.length === 0 && <div className="px-4 py-8 text-center text-[#919191]">No requests yet.</div>}
-        {requests?.map((r) => <RequestRow key={r.id} request={r} onCancel={setCancelling} />)}
-      </div>
+      {tab === 'leave' && (
+        <>
+          {error && <div className="mt-4 bg-red-100 border border-red-300 text-red-700 px-3 py-2 rounded">{apiErrorMessage(error)}</div>}
+          <div className="mt-3 bg-white rounded-xl border border-[#E5E0D6] overflow-hidden">
+            {isLoading && <div className="px-4 py-8 text-center text-[#919191]">Loading...</div>}
+            {requests?.length === 0 && <div className="px-4 py-8 text-center text-[#919191]">No requests yet.</div>}
+            {requests?.map((r) => <RequestRow key={r.id} request={r} onCancel={setCancelling} />)}
+          </div>
+        </>
+      )}
+      {tab === 'shift' && <ShiftClaimList status={status === 'ALL' ? undefined : status} />}
+      {tab === 'credits' && credits && (
+        <div className="mt-3">
+          <CreditList credits={credits.credits} />
+        </div>
+      )}
 
       {cancelling && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
@@ -153,7 +187,9 @@ const MyRequests = () => {
             <p className="text-sm text-[#59554D] mt-2">
               {cancelling.leaveType.name},{' '}
               {formatRange(cancelling.startDate, cancelling.endDate, cancelling.startPortion, cancelling.endPortion)}.{' '}
-              The {formatDays(cancelling.totalDays)} go back to your balance.
+              {cancelling.creditUsages.length > 0
+                ? 'The credit hours go back to your credits if they have not expired.'
+                : `The ${formatDays(cancelling.totalDays)} go back to your balance.`}
             </p>
             <Textarea
               className="mt-4 text-sm"

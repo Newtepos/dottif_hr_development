@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DateRange } from 'react-day-picker';
 import TabSelector from './TabSelector';
+import ShiftClaimForm from './ShiftClaimForm';
+import { shiftApi } from '@/api/shift';
 import SelectCalendar from '@/components/ui/select-calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -11,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { leaveApi, type LeaveRequestFields } from '@/api/leave';
 import type { DayPortion } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDays, toIsoDay } from '@/utils/format';
+import { formatDay, formatDays, formatHours, toIsoDay } from '@/utils/format';
 
 type TabMenu = 'Leave' | 'Shift Change';
 const tabMenu: TabMenu[] = ['Leave', 'Shift Change'];
@@ -52,11 +54,17 @@ const RequestForm = () => {
   const [reason, setReason] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [success, setSuccess] = useState('');
+  const [creditIds, setCreditIds] = useState<number[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const { data: leaveTypes = [] } = useQuery({ queryKey: ['leave-types'], queryFn: leaveApi.types });
-  const selectableTypes = leaveTypes.filter((t) => t.category !== 'SHIFT_CHANGE');
+  const selectableTypes = leaveTypes;
   const type = selectableTypes.find((t) => String(t.id) === leaveTypeId);
+  const isShift = type?.category === 'SHIFT_CHANGE';
+  const { data: credits } = useQuery({ queryKey: ['my-credits'], queryFn: shiftApi.myCredits, enabled: isShift });
+  const usableCredits = (credits?.credits ?? [])
+    .filter((c) => c.availableHours > 0)
+    .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
 
   const year = range?.from?.getFullYear() ?? new Date().getFullYear();
   const { data: holidays = [] } = useQuery({ queryKey: ['holidays', year], queryFn: () => leaveApi.holidays(year) });
@@ -75,6 +83,7 @@ const RequestForm = () => {
           startPortion,
           endPortion: singleDay ? startPortion : endPortion,
           reason: reason.trim() || undefined,
+          creditIds: isShift && creditIds.length ? creditIds.join(',') : undefined,
         }
       : null;
 
@@ -95,13 +104,15 @@ const RequestForm = () => {
       setFile(null);
       setStartPortion('FULL_DAY');
       setEndPortion('FULL_DAY');
+      setCreditIds([]);
       if (fileInput.current) fileInput.current.value = '';
       queryClient.invalidateQueries({ queryKey: ['my-balances'] });
       queryClient.invalidateQueries({ queryKey: ['my-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['my-credits'] });
     },
   });
 
-  const enough = preview.data?.years.every((y) => y.enough) ?? false;
+  const enough = preview.data ? (preview.data.credits ? preview.data.credits.enough : preview.data.years.every((y) => y.enough)) : false;
   const needsReason = !!type?.requiresReason && !reason.trim();
   const needsFile = !!preview.data?.attachmentRequired && !file;
   const canSubmit = !!fields && preview.isSuccess && enough && !needsReason && !needsFile && !submit.isPending;
@@ -119,11 +130,7 @@ const RequestForm = () => {
           <TabSelector tab={activeTab} tabMenu={tabMenu} setActiveTab={setActiveTab} />
         </div>
 
-        {activeTab === 'Shift Change' ? (
-          <div className="mt-8 text-sm text-[#59554D]">
-            Shift Change credit requests and Shift Change Leave are coming in the next update.
-          </div>
-        ) : (
+        {activeTab === 'Shift Change' ? null : (
           <form
             id="leave-form"
             className="mt-6 flex flex-col gap-3"
@@ -139,6 +146,7 @@ const RequestForm = () => {
                   value={leaveTypeId}
                   onValueChange={(v) => {
                     setLeaveTypeId(v);
+                    setCreditIds([]);
                     setSuccess('');
                   }}
                 >
@@ -205,6 +213,42 @@ const RequestForm = () => {
                 </>
               ))}
 
+            {isShift && (
+              <div className="flex flex-row gap-2 justify-between items-start">
+                <span className="text-xs font-bold pt-1">Credits</span>
+                <div className="w-[170px] text-xs">
+                  {usableCredits.length === 0 ? (
+                    <div className="text-[#B3261E] pt-1">No credits available. Claim extra hours in the Shift Change tab.</div>
+                  ) : (
+                    <>
+                      <div className="text-[10px] text-[#919191] pb-1">
+                        Leave none ticked to use the soonest-expiring first. {credits?.hoursPerDay} h = 1 day.
+                      </div>
+                      {usableCredits.map((c) => (
+                        <label key={c.id} className="flex items-start gap-2 py-0.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5"
+                            checked={creditIds.includes(c.id)}
+                            onChange={(e) =>
+                              setCreditIds((ids) => (e.target.checked ? [...ids, c.id] : ids.filter((i) => i !== c.id)))
+                            }
+                          />
+                          <span>
+                            {formatHours(c.availableHours)}
+                            <span className={c.expiringSoon ? 'text-[#B3261E]' : 'text-[#919191]'}>
+                              {' '}
+                              · until {formatDay(c.validUntil)}
+                            </span>
+                          </span>
+                        </label>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-row gap-2 justify-between items-start">
               <span className="text-xs font-bold pt-1">
                 Reason{type?.requiresReason ? ' *' : ''}
@@ -244,6 +288,8 @@ const RequestForm = () => {
         )}
       </div>
 
+      {activeTab === 'Shift Change' && <ShiftClaimForm />}
+
       {activeTab === 'Leave' && (
         <div className="bottom-wrapper flex flex-col gap-3 pt-5">
           {preview.isError && (
@@ -259,6 +305,20 @@ const RequestForm = () => {
                   {formatDays(preview.data.totalDays)}
                 </span>
               </div>
+              {preview.data.credits && (
+                <>
+                  <div className="flex justify-between pt-1">
+                    <span>Credits needed:</span>
+                    <span className="font-bold">{formatHours(preview.data.credits.hoursNeeded)}</span>
+                  </div>
+                  <div className="flex justify-between pt-1">
+                    <span>Available{creditIds.length ? ' (ticked)' : ''}:</span>
+                    <span className={`font-bold ${enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
+                      {formatHours(preview.data.credits.availableHours)}
+                    </span>
+                  </div>
+                </>
+              )}
               {preview.data.years.map((y) => (
                 <div key={y.year} className="flex justify-between pt-1">
                   <span>Available {preview.data.years.length > 1 ? y.year : ''}:</span>
