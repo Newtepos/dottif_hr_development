@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { Env } from '../config/env.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import {
@@ -12,9 +12,12 @@ import {
 import { AuthService } from './auth.service.js';
 import { type AuthUser, SESSION_COOKIE, SESSION_HOURS } from './auth.types.js';
 import { CurrentUser, Public } from './decorators.js';
+import { LoginThrottle } from './login-throttle.js';
 
 @Controller('auth')
 export class AuthController {
+  private readonly throttle = new LoginThrottle();
+
   constructor(
     private readonly auth: AuthService,
     private readonly config: ConfigService<Env, true>,
@@ -26,9 +29,21 @@ export class AuthController {
   @HttpCode(200)
   async login(
     @Body(new ZodValidationPipe(loginSchema)) body: LoginInput,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { token, user } = await this.auth.login(body);
+    const email = body.email.toLowerCase();
+    const ip = req.ip ?? 'unknown';
+    this.throttle.assertAllowed(email, ip);
+    let result: Awaited<ReturnType<AuthService['login']>>;
+    try {
+      result = await this.auth.login(body);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) this.throttle.fail(email, ip);
+      throw err;
+    }
+    this.throttle.succeed(email);
+    const { token, user } = result;
     res.cookie(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: 'lax',

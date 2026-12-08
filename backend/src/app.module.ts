@@ -43,7 +43,6 @@ const serveFrontend = existsSync(join(frontendDir, 'index.html'))
     MailModule,
     LeaveModule,
     ...serveFrontend,
-    // Next stages: ShiftChangeModule, ApprovalsModule, NotificationsModule
   ],
   controllers: [HealthController],
 })

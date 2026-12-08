@@ -94,4 +94,15 @@ describe('Auth (e2e)', () => {
       .send({ currentPassword: 'NewPassw0rd!', newPassword: DEMO_PASSWORD })
       .expect(204);
   });
+
+  // Keep last: it uses up this test app's failed-login allowance for the test client's IP address.
+  it('blocks sign-in after 10 failed attempts', async () => {
+    // Earlier tests in this file already failed some logins from the same IP, so the block can come sooner.
+    let res = await request(app.getHttpServer()).post('/api/auth/login').send({ email: 'nobody@dottif.local', password: 'wrong' });
+    for (let n = 0; n < 10 && res.status === 401; n++) {
+      res = await request(app.getHttpServer()).post('/api/auth/login').send({ email: 'nobody@dottif.local', password: 'wrong' });
+    }
+    expect(res.status).toBe(429);
+    expect(res.body.message).toMatch(/Too many failed sign-in attempts/);
+  });
 });

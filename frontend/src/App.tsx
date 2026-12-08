@@ -12,6 +12,7 @@ import Holidays from './pages/admin/Holidays'
 import ShiftCredits from './pages/admin/ShiftCredits'
 import AuditLog from './pages/admin/AuditLog'
 import MyRequests from './pages/MyRequests'
+import Account from './pages/Account'
 import ProtectedRoute from './components/ProtectedRoute'
 import AppLayout from './components/AppLayout'
 import { loadSession } from './utils/auth'
@@ -34,6 +35,7 @@ function App() {
             <Route path="/main" element={<Main />} />
             <Route path="/leave-request" element={<RequestMangement />} />
             <Route path="/my-requests" element={<MyRequests />} />
+            <Route path="/account" element={<Account />} />
             <Route
               path="/leave-approval"
               element={<ProtectedRoute roles={['SUPERVISOR', 'ADMIN']}><LeaveApproval /></ProtectedRoute>}

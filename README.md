@@ -98,6 +98,9 @@ It is created, migrated, emptied and seeded automatically; your dev data is neve
 
 ## Production
 
+**Step-by-step guide: [docs/DEPLOY.md](docs/DEPLOY.md)** (Render Blueprint in `render.yaml`, Resend, Cloudflare R2, first admin, backups).
+GitHub Actions (`.github/workflows/ci.yml`) runs every test and a Docker build on each push.
+
 The `Dockerfile` builds one image. On start it runs `prisma migrate deploy`, then serves the API at `/api` and the web app at `/`.
 
 ```bash

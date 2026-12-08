@@ -6,6 +6,8 @@ export const envSchema = z.object({
     .enum(['development', 'production', 'test'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
+  /** Proxy hops in front of the app (read in app.setup.ts). Default: 1 in production, 0 otherwise. */
+  TRUST_PROXY: z.coerce.number().int().min(0).optional(),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   /** Public URL of the app, used for links in emails. */
@@ -37,7 +39,13 @@ export const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export function validateEnv(raw: Record<string, unknown>): Env {
-  const result = envSchema.safeParse(raw);
+  const result = envSchema
+    .superRefine((env, ctx) => {
+      if (env.NODE_ENV === 'production' && env.MAIL_DRIVER === 'resend' && !env.RESEND_API_KEY) {
+        ctx.addIssue({ code: 'custom', path: ['RESEND_API_KEY'], message: 'Required when MAIL_DRIVER=resend' });
+      }
+    })
+    .safeParse(raw);
   if (!result.success) {
     const issues = result.error.issues
       .map((i) => `  ${i.path.join('.')}: ${i.message}`)

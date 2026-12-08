@@ -1,0 +1,55 @@
+# Runs on every push and pull request: API tests against a real PostgreSQL, frontend build, Docker build.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dottif
+          POSTGRES_PASSWORD: dottif
+          POSTGRES_DB: dottif_leave
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dottif" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://dottif:dottif@localhost:5432/dottif_leave?schema=public
+      JWT_SECRET: ci-only-secret-0123456789abcdef0123456789
+      SEED_PASSWORD: ChangeMe123!
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend
+      - name: Backend type check
+        run: npx --prefix backend tsc --noEmit -p backend/tsconfig.json
+      - name: Backend unit tests
+        run: npm test --prefix backend
+      - name: Backend API tests (creates dottif_leave_test)
+        run: npm run test:e2e --prefix backend
+      - name: Frontend lint and build
+        run: |
+          npm run lint --prefix frontend
+          npm run build --prefix frontend
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the production image
+        run: docker build -t dottif-leave:ci .

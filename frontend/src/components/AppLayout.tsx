@@ -81,12 +81,12 @@ const AppLayout = () => {
             </nav>
           </div>
           <div className="hidden lg:flex items-center gap-4">
-            <div className="text-right leading-tight">
+            <NavLink to="/account" className="text-right leading-tight hover:opacity-80" title="My account">
               <div className="text-sm font-semibold text-[#2F2F2F]">
                 {user.firstName} {user.lastName}
               </div>
               <div className="text-xs text-[#919191]">{ROLE_LABELS[user.role]}</div>
-            </div>
+            </NavLink>
             <button
               onClick={handleLogout}
               className="flex items-center gap-1 text-sm text-[#59554D] hover:text-[#2F2F2F] cursor-pointer"
@@ -112,12 +112,12 @@ const AppLayout = () => {
               </NavLink>
             ))}
             <div className="flex items-center justify-between pt-3 mt-2 border-t border-[#E5E0D6]">
-              <div className="text-sm">
+              <NavLink to="/account" className="text-sm" onClick={() => setOpen(false)}>
                 <div className="font-semibold">
                   {user.firstName} {user.lastName}
                 </div>
-                <div className="text-xs text-[#919191]">{ROLE_LABELS[user.role]}</div>
-              </div>
+                <div className="text-xs text-[#919191]">{ROLE_LABELS[user.role]} · My account</div>
+              </NavLink>
               <button onClick={handleLogout} className="flex items-center gap-1 text-sm cursor-pointer">
                 <LogOut className="w-4 h-4" /> Logout
               </button>
