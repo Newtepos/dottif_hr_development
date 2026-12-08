@@ -4,6 +4,7 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { addDays } from '../common/today.js';
 import { Prisma, RequestStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationService } from '../mail/notification.service.js';
 import { AccessService } from '../users/access.service.js';
 import { ShiftCreditService } from './shift-credit.service.js';
 import type { RejectInput, ShiftChangeInput } from './shift.schemas.js';
@@ -38,6 +39,7 @@ export class ShiftChangeService {
     private readonly credits: ShiftCreditService,
     private readonly audit: AuditService,
     private readonly access: AccessService,
+    private readonly notify: NotificationService,
   ) {}
 
   private toView(r: ShiftRow) {
@@ -91,6 +93,7 @@ export class ShiftChangeService {
       );
       return r;
     });
+    await this.notify.shiftChange('SUBMITTED', created.id);
     return this.get(user, created.id);
   }
 
@@ -109,6 +112,17 @@ export class ShiftChangeService {
       where: { status: RequestStatus.PENDING, user: { supervisorId: actor.id }, userId: { not: actor.id } },
       select: shiftSelect,
       orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((r) => this.toView(r));
+  }
+
+  /** All Shift Change claims from the supervisor's direct reports. */
+  async team(actor: AuthUser, status?: RequestStatus) {
+    const rows = await this.prisma.shiftChangeRequest.findMany({
+      where: { user: { supervisorId: actor.id }, userId: { not: actor.id }, ...(status && { status }) },
+      select: shiftSelect,
+      orderBy: status === RequestStatus.PENDING ? { createdAt: 'asc' } : [{ workDate: 'desc' }, { id: 'desc' }],
+      take: 500,
     });
     return rows.map((r) => this.toView(r));
   }
@@ -135,6 +149,7 @@ export class ShiftChangeService {
         tx,
       );
     });
+    await this.notify.shiftChange('CANCELLED_BY_EMPLOYEE', id);
     return this.get(user, id);
   }
 
@@ -161,6 +176,7 @@ export class ShiftChangeService {
         tx,
       );
     });
+    await this.notify.shiftChange('APPROVED', id);
     return this.get(actor, id);
   }
 
@@ -179,6 +195,7 @@ export class ShiftChangeService {
         tx,
       );
     });
+    await this.notify.shiftChange('REJECTED', id);
     return this.get(actor, id);
   }
 }

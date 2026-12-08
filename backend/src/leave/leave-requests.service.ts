@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { detectAllowedType, MAX_ATTACHMENT_BYTES } from '../storage/file-type.js';
 import { StorageService } from '../storage/storage.service.js';
 import { AccessService } from '../users/access.service.js';
+import { NotificationService } from '../mail/notification.service.js';
 import { ShiftCreditService } from '../shift/shift-credit.service.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
 import { countLeaveDays, type DayCountResult, formatDate, LeaveDateError, parseDate } from './leave-calendar.js';
@@ -74,6 +75,7 @@ export class LeaveRequestsService {
     private readonly access: AccessService,
     private readonly config: ConfigService<Env, true>,
     private readonly credits: ShiftCreditService,
+    private readonly notify: NotificationService,
   ) {}
 
   leaveTypes() {
@@ -226,6 +228,7 @@ export class LeaveRequestsService {
         );
         return request;
       });
+      await this.notify.leave('SUBMITTED', created.id);
       return this.get(user, created.id);
     } catch (err) {
       if (stored) await this.storage.delete(stored.key).catch(() => undefined);
@@ -299,7 +302,140 @@ export class LeaveRequestsService {
         tx,
       );
     });
+    await this.notify.leave('CANCELLED_BY_EMPLOYEE', id);
     return this.get(user, id);
+  }
+
+  // ---------------------------------------------------------------- supervisor actions (Stage 5)
+
+  /** Requests from the supervisor's direct reports. Pending ones first, oldest first; then the rest, newest first. */
+  async teamRequests(actor: AuthUser, status?: RequestStatus) {
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: { user: { supervisorId: actor.id }, userId: { not: actor.id }, ...(status && { status }) },
+      select: leaveRequestSelect,
+      orderBy: status === RequestStatus.PENDING ? [{ createdAt: 'asc' }] : [{ startDate: 'desc' }, { id: 'desc' }],
+      take: 500,
+    });
+    return rows.map(toLeaveView);
+  }
+
+  /** The assigned supervisor approves: reserved days (or credit hours) become used. */
+  async approve(actor: AuthUser, id: number) {
+    await this.prisma.$transaction(async (tx) => {
+      const request = await this.lockForReview(tx, actor, id);
+      const updated = await tx.leaveRequest.updateMany({
+        where: { id, status: RequestStatus.PENDING },
+        data: { status: RequestStatus.APPROVED, reviewerId: actor.id, reviewedAt: new Date() },
+      });
+      if (updated.count === 0) throw new BadRequestException('Only pending requests can be approved');
+      for (const split of request.yearSplits) {
+        const days = Number(split.days);
+        await this.balances.consume(tx, split.entitlementId, days);
+        await tx.balanceTransaction.create({
+          data: {
+            userId: request.userId,
+            type: TransactionType.CONSUME,
+            amount: 0,
+            entitlementId: split.entitlementId,
+            leaveRequestId: id,
+            actorId: actor.id,
+            note: `${days} day(s) used`,
+          },
+        });
+      }
+      await this.credits.consumeForLeave(tx, id, actor.id);
+      await this.audit.log(
+        { actorId: actor.id, action: 'LEAVE_REQUEST_APPROVED', entityType: 'LeaveRequest', entityId: id },
+        tx,
+      );
+    });
+    await this.notify.leave('APPROVED', id);
+    return this.get(actor, id);
+  }
+
+  /** The assigned supervisor rejects with a reason: the reserved days (or credit hours) are released. */
+  async reject(actor: AuthUser, id: number, reason: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const request = await this.lockForReview(tx, actor, id);
+      const updated = await tx.leaveRequest.updateMany({
+        where: { id, status: RequestStatus.PENDING },
+        data: { status: RequestStatus.REJECTED, reviewerId: actor.id, reviewedAt: new Date(), reviewNote: reason },
+      });
+      if (updated.count === 0) throw new BadRequestException('Only pending requests can be rejected');
+      for (const split of request.yearSplits) {
+        const days = Number(split.days);
+        await this.balances.release(tx, split.entitlementId, days);
+        await tx.balanceTransaction.create({
+          data: {
+            userId: request.userId,
+            type: TransactionType.RELEASE,
+            amount: days,
+            entitlementId: split.entitlementId,
+            leaveRequestId: id,
+            actorId: actor.id,
+            note: 'Rejected by supervisor',
+          },
+        });
+      }
+      await this.credits.releaseForLeave(tx, id, actor.id, 'Rejected by supervisor');
+      await this.audit.log(
+        { actorId: actor.id, action: 'LEAVE_REQUEST_REJECTED', entityType: 'LeaveRequest', entityId: id, details: { reason } },
+        tx,
+      );
+    });
+    await this.notify.leave('REJECTED', id);
+    return this.get(actor, id);
+  }
+
+  /** The assigned supervisor cancels an approved request: used days come back; credits only if still valid. */
+  async cancelApproved(actor: AuthUser, id: number, reason: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const request = await this.lockForReview(tx, actor, id);
+      const updated = await tx.leaveRequest.updateMany({
+        where: { id, status: RequestStatus.APPROVED },
+        data: { status: RequestStatus.CANCELLED, cancelledById: actor.id, cancelledAt: new Date(), cancelReason: reason },
+      });
+      if (updated.count === 0) throw new BadRequestException('Only approved requests can be cancelled by a supervisor');
+      for (const split of request.yearSplits) {
+        const days = Number(split.days);
+        await this.balances.restore(tx, split.entitlementId, days);
+        await tx.balanceTransaction.create({
+          data: {
+            userId: request.userId,
+            type: TransactionType.RESTORE,
+            amount: days,
+            entitlementId: split.entitlementId,
+            leaveRequestId: id,
+            actorId: actor.id,
+            note: 'Approved request cancelled by supervisor',
+          },
+        });
+      }
+      await this.credits.restoreForLeave(tx, id, actor.id, 'Approved request cancelled by supervisor');
+      await this.audit.log(
+        {
+          actorId: actor.id,
+          action: 'LEAVE_REQUEST_CANCELLED',
+          entityType: 'LeaveRequest',
+          entityId: id,
+          details: { by: 'supervisor', reason },
+        },
+        tx,
+      );
+    });
+    await this.notify.leave('CANCELLED_BY_SUPERVISOR', id);
+    return this.get(actor, id);
+  }
+
+  /** Loads the request and checks the actor is the employee's assigned supervisor (never the employee). */
+  private async lockForReview(tx: Prisma.TransactionClient, actor: AuthUser, id: number) {
+    const request = await tx.leaveRequest.findUnique({
+      where: { id },
+      select: { userId: true, yearSplits: { select: { entitlementId: true, days: true } } },
+    });
+    if (!request) throw new NotFoundException('Request not found');
+    await this.access.assertSupervisorOf(actor, request.userId);
+    return request;
   }
 
   async attachment(actor: AuthUser, requestId: number, attachmentId: number) {

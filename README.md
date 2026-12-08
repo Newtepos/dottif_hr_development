@@ -66,7 +66,14 @@ Sessions use an httpOnly cookie that lasts 8 hours. Deactivated users are signed
 - **Shift Change Leave** is paid in credit hours: 8 hours = 1 day, 4 hours = half a day (`SHIFT_HOURS_PER_DAY`). Credits that expire soonest are used first, unless the employee ticks specific credits.
 - Submitting holds (reserves) the hours. Cancelling or rejecting gives them back, unless the credit has expired in the meantime. A credit that expires while held is still used if the leave is approved.
 - Admins see everyone's credits and each credit's history on **Shift Credits**, and can cancel a credit with a reason.
-- Approving and rejecting claims is available in the API now (`POST /api/shift-change-requests/:id/approve` and `/reject`). The supervisor screen and emails come in Stage 5.
+
+## Approvals and email (Stage 5)
+
+- Supervisors use **Approvals**: pending leave requests and Shift Change claims from their own team, with the employee's balance or credits beside each one. Approve, or reject with a reason.
+- **Team history** lists every request from the team. An approved leave can be cancelled there with a reason: days go back to the balance, and credit hours go back only if the credit is still valid.
+- Only the assigned supervisor can act on a request, never the employee themself, even an admin. This is checked on the server.
+- Emails are sent when a request is submitted (to the supervisor, with a link that opens it), approved, rejected (with the reason), cancelled by the supervisor (to the employee) or cancelled by the employee (to the supervisor).
+- Locally every email lands in Mailpit at http://localhost:8025. In production, set `MAIL_DRIVER=resend`, `RESEND_API_KEY` and a `MAIL_FROM` on a domain you verified in Resend. A failed email is logged and never blocks the action.
 
 ## Tests
 
@@ -117,10 +124,11 @@ backend/
   src/audit/                  audit log writer
   src/leave/                  leave requests, balances + history, holidays, day counting rules
   src/shift/                  Shift Change claims, credits (issue, reserve, expiry) and their history
+  src/mail/                   email sending (SMTP or Resend) and the workflow notifications
   src/storage/                attachments (local folder in dev, S3/R2 in production)
   src/database/seed.ts        leave types + demo users
 frontend/
-  src/pages/                  Login, Main, Request Leave, My Requests, Approvals, Access Denied
+  src/pages/                  Login, Main, Request Leave, My Requests, Approvals (supervisor), Access Denied
   src/pages/admin/            Employees, Leave Balances, Shift Credits, Holidays
   src/components/AppLayout    role-based menu
   src/api/                    API calls

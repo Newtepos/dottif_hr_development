@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { validateEnv } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { LeaveModule } from './leave/leave.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -39,6 +40,7 @@ const serveFrontend = existsSync(join(frontendDir, 'index.html'))
     AuthModule,
     StorageModule,
     UsersModule,
+    MailModule,
     LeaveModule,
     ...serveFrontend,
     // Next stages: ShiftChangeModule, ApprovalsModule, NotificationsModule
