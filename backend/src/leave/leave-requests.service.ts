@@ -1,0 +1,352 @@
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { todayIn } from '../common/today.js';
+import type { Env } from '../config/env.js';
+import { LeaveCategory, Prisma, RequestStatus, TransactionType } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { detectAllowedType, MAX_ATTACHMENT_BYTES } from '../storage/file-type.js';
+import { StorageService } from '../storage/storage.service.js';
+import { AccessService } from '../users/access.service.js';
+import { LeaveBalanceService } from './leave-balance.service.js';
+import { countLeaveDays, type DayCountResult, formatDate, LeaveDateError, parseDate } from './leave-calendar.js';
+import type { CancelInput, LeaveRequestInput } from './leave.schemas.js';
+
+export type UploadedFile = { buffer: Buffer; originalname: string; size: number };
+
+export const leaveRequestSelect = {
+  id: true,
+  status: true,
+  startDate: true,
+  endDate: true,
+  startPortion: true,
+  endPortion: true,
+  totalDays: true,
+  reason: true,
+  reviewedAt: true,
+  reviewNote: true,
+  cancelledAt: true,
+  cancelReason: true,
+  createdAt: true,
+  updatedAt: true,
+  userId: true,
+  user: { select: { id: true, firstName: true, lastName: true, position: true, supervisorId: true } },
+  leaveType: { select: { id: true, code: true, name: true, category: true } },
+  reviewer: { select: { id: true, firstName: true, lastName: true } },
+  cancelledBy: { select: { id: true, firstName: true, lastName: true } },
+  yearSplits: { select: { year: true, days: true }, orderBy: { year: 'asc' } },
+  attachments: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true } },
+} satisfies Prisma.LeaveRequestSelect;
+
+type LeaveRequestRow = Prisma.LeaveRequestGetPayload<{ select: typeof leaveRequestSelect }>;
+
+/** Dates as 'YYYY-MM-DD' and decimals as numbers, ready for the browser. */
+export const toLeaveView = (r: LeaveRequestRow) => ({
+  ...r,
+  startDate: formatDate(r.startDate),
+  endDate: formatDate(r.endDate),
+  totalDays: Number(r.totalDays),
+  yearSplits: r.yearSplits.map((s) => ({ year: s.year, days: Number(s.days) })),
+});
+
+const ACTIVE_STATUSES: RequestStatus[] = [RequestStatus.PENDING, RequestStatus.APPROVED];
+
+@Injectable()
+export class LeaveRequestsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly balances: LeaveBalanceService,
+    private readonly audit: AuditService,
+    private readonly storage: StorageService,
+    private readonly access: AccessService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
+
+  leaveTypes() {
+    return this.prisma.leaveType.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        category: true,
+        maxDaysPerYear: true,
+        requiresReason: true,
+        allowsAttachment: true,
+        attachmentRequiredOver: true,
+        parentId: true,
+      },
+      orderBy: { sortOrder: 'asc' },
+    });
+  }
+
+  /** Day count and balance check without saving: drives the live summary in the request form. */
+  async preview(user: AuthUser, input: LeaveRequestInput) {
+    const { type, count } = await this.validate(user, input, false);
+    const years = Object.keys(count.byYear).map(Number);
+    const balances = await Promise.all(
+      years.map(async (year) => {
+        const list = await this.balances.forUser(user.id, year);
+        const b = list.find((e) => e.leaveType.id === type.id);
+        const available = b?.availableDays ?? 0;
+        return { year, days: count.byYear[year], available, enough: available >= count.byYear[year] };
+      }),
+    );
+    return {
+      totalDays: count.totalDays,
+      days: count.days,
+      years: balances,
+      attachmentRequired: this.attachmentRequired(type, count.totalDays),
+    };
+  }
+
+  async create(user: AuthUser, input: LeaveRequestInput, file?: UploadedFile) {
+    const { type, count } = await this.validate(user, input, true);
+
+    if (this.attachmentRequired(type, count.totalDays) && !file) {
+      throw new BadRequestException(
+        `${type.name} longer than ${Number(type.attachmentRequiredOver)} days needs a supporting document`,
+      );
+    }
+
+    // Store the file first; remove it again if the database work fails.
+    let stored: { key: string; mime: string } | undefined;
+    if (file) {
+      if (!type.allowsAttachment) throw new BadRequestException(`${type.name} does not take attachments`);
+      if (file.size > MAX_ATTACHMENT_BYTES) throw new BadRequestException('The file is larger than 5 MB');
+      const detected = detectAllowedType(file.buffer);
+      if (!detected) throw new BadRequestException('Only PNG, JPEG or PDF files are accepted');
+      const key = `leave/${input.startDate.slice(0, 4)}/${randomUUID()}.${detected.ext}`;
+      await this.storage.put(key, file.buffer, detected.mime);
+      stored = { key, mime: detected.mime };
+    }
+
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        const request = await tx.leaveRequest.create({
+          data: {
+            userId: user.id,
+            leaveTypeId: type.id,
+            startDate: parseDate(input.startDate),
+            endDate: parseDate(input.endDate),
+            startPortion: input.startPortion,
+            endPortion: input.startDate === input.endDate ? input.startPortion : input.endPortion,
+            totalDays: count.totalDays,
+            reason: input.reason ?? null,
+          },
+        });
+
+        for (const [yearKey, days] of Object.entries(count.byYear)) {
+          const year = Number(yearKey);
+          await this.balances.ensureYear(user.id, year, tx);
+          const entitlement = await tx.leaveEntitlement.findUniqueOrThrow({
+            where: { userId_leaveTypeId_year: { userId: user.id, leaveTypeId: type.id, year } },
+          });
+          if (!(await this.balances.reserve(tx, entitlement.id, days))) {
+            const available =
+              Number(entitlement.allocatedDays) - Number(entitlement.reservedDays) - Number(entitlement.usedDays);
+            throw new BadRequestException(
+              `Not enough ${type.name} for ${year}: ${days} day(s) requested, ${available} available`,
+            );
+          }
+          await tx.leaveRequestYearSplit.create({
+            data: { leaveRequestId: request.id, entitlementId: entitlement.id, year, days },
+          });
+          await tx.balanceTransaction.create({
+            data: {
+              userId: user.id,
+              type: TransactionType.RESERVE,
+              amount: -days,
+              entitlementId: entitlement.id,
+              leaveRequestId: request.id,
+              actorId: user.id,
+            },
+          });
+        }
+
+        if (stored && file) {
+          await tx.attachment.create({
+            data: {
+              leaveRequestId: request.id,
+              storageKey: stored.key,
+              originalName: file.originalname.slice(0, 200),
+              mimeType: stored.mime,
+              sizeBytes: file.size,
+              uploadedById: user.id,
+            },
+          });
+        }
+
+        await this.audit.log(
+          {
+            actorId: user.id,
+            action: 'LEAVE_REQUEST_SUBMITTED',
+            entityType: 'LeaveRequest',
+            entityId: request.id,
+            details: { leaveType: type.code, startDate: input.startDate, endDate: input.endDate, totalDays: count.totalDays },
+          },
+          tx,
+        );
+        return request;
+      });
+      return this.get(user, created.id);
+    } catch (err) {
+      if (stored) await this.storage.delete(stored.key).catch(() => undefined);
+      throw err;
+    }
+  }
+
+  async listMine(user: AuthUser, status?: RequestStatus) {
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: { userId: user.id, ...(status && { status }) },
+      select: leaveRequestSelect,
+      orderBy: [{ createdAt: 'desc' }],
+    });
+    return rows.map(toLeaveView);
+  }
+
+  /** The employee, their assigned supervisor and administrators can open a request. */
+  async get(actor: AuthUser, id: number) {
+    const row = await this.prisma.leaveRequest.findUnique({ where: { id }, select: leaveRequestSelect });
+    if (!row) throw new NotFoundException('Request not found');
+    await this.access.assertCanView(actor, row.userId);
+    return toLeaveView(row);
+  }
+
+  /** Employees cancel their own pending requests; the reserved days are released. */
+  async cancelOwnPending(user: AuthUser, id: number, input: CancelInput) {
+    await this.prisma.$transaction(async (tx) => {
+      const request = await tx.leaveRequest.findUnique({
+        where: { id },
+        select: { userId: true, status: true, yearSplits: { select: { entitlementId: true, days: true } } },
+      });
+      if (!request) throw new NotFoundException('Request not found');
+      if (request.userId !== user.id) throw new ForbiddenException('You can only cancel your own requests');
+
+      // The status condition makes a double click or a race with an approval safe.
+      const updated = await tx.leaveRequest.updateMany({
+        where: { id, status: RequestStatus.PENDING },
+        data: {
+          status: RequestStatus.CANCELLED,
+          cancelledById: user.id,
+          cancelledAt: new Date(),
+          cancelReason: input.reason || null,
+        },
+      });
+      if (updated.count === 0) throw new BadRequestException('Only pending requests can be cancelled');
+
+      for (const split of request.yearSplits) {
+        const days = Number(split.days);
+        await this.balances.release(tx, split.entitlementId, days);
+        await tx.balanceTransaction.create({
+          data: {
+            userId: user.id,
+            type: TransactionType.RELEASE,
+            amount: days,
+            entitlementId: split.entitlementId,
+            leaveRequestId: id,
+            actorId: user.id,
+            note: 'Cancelled by employee',
+          },
+        });
+      }
+      await this.audit.log(
+        {
+          actorId: user.id,
+          action: 'LEAVE_REQUEST_CANCELLED',
+          entityType: 'LeaveRequest',
+          entityId: id,
+          details: { by: 'employee', reason: input.reason ?? null },
+        },
+        tx,
+      );
+    });
+    return this.get(user, id);
+  }
+
+  async attachment(actor: AuthUser, requestId: number, attachmentId: number) {
+    const att = await this.prisma.attachment.findFirst({
+      where: { id: attachmentId, leaveRequestId: requestId },
+      select: { storageKey: true, originalName: true, mimeType: true, leaveRequest: { select: { userId: true } } },
+    });
+    if (!att?.leaveRequest) throw new NotFoundException('File not found');
+    await this.access.assertCanView(actor, att.leaveRequest.userId);
+    return { stream: await this.storage.get(att.storageKey), name: att.originalName, mime: att.mimeType };
+  }
+
+  // ------------------------------------------------------------------------------------------
+
+  private attachmentRequired(type: { attachmentRequiredOver: Prisma.Decimal | null }, totalDays: number) {
+    return type.attachmentRequiredOver !== null && totalDays > Number(type.attachmentRequiredOver);
+  }
+
+  private async validate(user: AuthUser, input: LeaveRequestInput, strict: boolean) {
+    const type = await this.prisma.leaveType.findUnique({ where: { id: input.leaveTypeId } });
+    if (!type || !type.isActive) throw new BadRequestException('Unknown leave type');
+    if (type.category === LeaveCategory.SHIFT_CHANGE) {
+      throw new BadRequestException('Shift Change Leave uses Shift Change credits and is not available yet');
+    }
+    if (strict && type.requiresReason && !input.reason) {
+      throw new BadRequestException(`A reason is required for ${type.name}`);
+    }
+
+    const profile = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { startDate: true } });
+    if (input.startDate < formatDate(profile.startDate)) {
+      throw new BadRequestException('Leave cannot start before your employment start date');
+    }
+
+    const holidays = await this.prisma.holiday.findMany({
+      where: { date: { gte: parseDate(input.startDate), lte: parseDate(input.endDate) } },
+      select: { date: true },
+    });
+    let count: DayCountResult;
+    try {
+      count = countLeaveDays({
+        ...input,
+        holidays: new Set(holidays.map((h) => formatDate(h.date))),
+      });
+    } catch (err) {
+      if (err instanceof LeaveDateError) throw new BadRequestException(err.message);
+      throw err;
+    }
+
+    await this.assertNoOverlap(user.id, input);
+
+    // Requests far in the past are almost always typos.
+    const today = todayIn(this.config.get('APP_TIMEZONE', { infer: true }));
+    if (Number(input.startDate.slice(0, 4)) < Number(today.slice(0, 4)) - 1) {
+      throw new BadRequestException('The start date is too far in the past');
+    }
+    return { type, count };
+  }
+
+  /** No two pending/approved requests may cover the same half day. */
+  private async assertNoOverlap(userId: number, input: LeaveRequestInput) {
+    const existing = await this.prisma.leaveRequest.findMany({
+      where: {
+        userId,
+        status: { in: ACTIVE_STATUSES },
+        startDate: { lte: parseDate(input.endDate) },
+        endDate: { gte: parseDate(input.startDate) },
+      },
+      select: { startDate: true, endDate: true, startPortion: true },
+    });
+    const single = input.startDate === input.endDate;
+    for (const e of existing) {
+      const eSingle = e.startDate.getTime() === e.endDate.getTime();
+      const complementaryHalves =
+        single &&
+        eSingle &&
+        formatDate(e.startDate) === input.startDate &&
+        ((e.startPortion === 'MORNING' && input.startPortion === 'AFTERNOON') ||
+          (e.startPortion === 'AFTERNOON' && input.startPortion === 'MORNING'));
+      if (!complementaryHalves) {
+        throw new BadRequestException(
+          `You already have a request covering ${formatDate(e.startDate)}${eSingle ? '' : ` to ${formatDate(e.endDate)}`}`,
+        );
+      }
+    }
+  }
+}

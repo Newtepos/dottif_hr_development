@@ -8,7 +8,12 @@ export type AuditAction =
   | 'USER_DEACTIVATED'
   | 'USER_REACTIVATED'
   | 'USER_PASSWORD_RESET'
-  | 'PASSWORD_CHANGED';
+  | 'PASSWORD_CHANGED'
+  | 'LEAVE_REQUEST_SUBMITTED'
+  | 'LEAVE_REQUEST_CANCELLED'
+  | 'ENTITLEMENT_ADJUSTED'
+  | 'HOLIDAY_CREATED'
+  | 'HOLIDAY_DELETED';
 
 export interface AuditEntry {
   /** Who did it; null for system jobs. */
@@ -19,7 +24,8 @@ export interface AuditEntry {
     | 'LeaveRequest'
     | 'ShiftChangeRequest'
     | 'ShiftCredit'
-    | 'LeaveEntitlement';
+    | 'LeaveEntitlement'
+    | 'Holiday';
   entityId: number | string;
   details?: Prisma.InputJsonValue;
 }

@@ -1,0 +1,69 @@
+import axiosInstance from '@/utils/axios';
+import type { Balance, DayPortion, Holiday, LeavePreview, LeaveRequest, LeaveType, RequestStatus } from '@/types/leave';
+
+export type LeaveRequestFields = {
+  leaveTypeId: number;
+  startDate: string;
+  endDate: string;
+  startPortion: DayPortion;
+  endPortion: DayPortion;
+  reason?: string;
+};
+
+export type EmployeeBalances = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  position: string | null;
+  startDate: string;
+  balances: Balance[];
+};
+
+export type BalanceTransaction = {
+  id: number;
+  type: string;
+  amount: number;
+  note: string | null;
+  leaveRequestId: number | null;
+  createdAt: string;
+  actor: { id: number; firstName: string; lastName: string } | null;
+};
+
+export const leaveApi = {
+  types: async () => (await axiosInstance.get<{ leaveTypes: LeaveType[] }>('/leave-types')).data.leaveTypes,
+  myBalances: async (year?: number) =>
+    (await axiosInstance.get<{ year: number; balances: Balance[] }>('/leave-balances/me', { params: { year } })).data,
+  preview: async (fields: LeaveRequestFields) =>
+    (await axiosInstance.post<LeavePreview>('/leave-requests/preview', fields)).data,
+  create: async (fields: LeaveRequestFields, file?: File | null) => {
+    const form = new FormData();
+    Object.entries(fields).forEach(([k, v]) => v !== undefined && v !== '' && form.append(k, String(v)));
+    if (file) form.append('file', file);
+    return (
+      await axiosInstance.post<{ request: LeaveRequest }>('/leave-requests', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    ).data.request;
+  },
+  mine: async (status?: RequestStatus) =>
+    (await axiosInstance.get<{ requests: LeaveRequest[] }>('/leave-requests/mine', { params: { status } })).data.requests,
+  cancel: async (id: number, reason?: string) =>
+    (await axiosInstance.post<{ request: LeaveRequest }>(`/leave-requests/${id}/cancel`, { reason })).data.request,
+  attachmentUrl: (requestId: number, attachmentId: number) => `/api/leave-requests/${requestId}/attachments/${attachmentId}`,
+  holidays: async (year?: number) =>
+    (await axiosInstance.get<{ holidays: Holiday[] }>('/holidays', { params: { year } })).data.holidays,
+
+  // Administrators
+  overview: async (year: number) =>
+    (await axiosInstance.get<{ year: number; employees: EmployeeBalances[] }>('/leave-balances', { params: { year } })).data,
+  allocate: async (year: number) =>
+    (await axiosInstance.post<{ created: number }>('/leave-balances/allocate', { year })).data,
+  adjust: async (entitlementId: number, days: number, reason: string) =>
+    (await axiosInstance.post<{ balance: Balance }>(`/leave-balances/${entitlementId}/adjust`, { days, reason })).data.balance,
+  transactions: async (entitlementId: number) =>
+    (await axiosInstance.get<{ transactions: BalanceTransaction[] }>(`/leave-balances/${entitlementId}/transactions`)).data
+      .transactions,
+  addHoliday: async (date: string, name: string) =>
+    (await axiosInstance.post<{ holiday: Holiday }>('/holidays', { date, name })).data.holiday,
+  deleteHoliday: async (id: number) => axiosInstance.delete(`/holidays/${id}`),
+};

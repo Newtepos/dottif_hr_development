@@ -1,0 +1,57 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import type { AuthUser } from '../auth/auth.types.js';
+import { CurrentUser, Roles } from '../auth/decorators.js';
+import { IdPipe } from '../common/id.pipe.js';
+import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { Role } from '../generated/prisma/enums.js';
+import { LeaveBalanceService } from './leave-balance.service.js';
+import { type AdjustInput, adjustSchema, yearQuerySchema } from './leave.schemas.js';
+
+type YearQuery = z.infer<typeof yearQuerySchema>;
+
+@Controller('leave-balances')
+export class LeaveBalancesController {
+  constructor(private readonly balances: LeaveBalanceService) {}
+
+  /** The signed-in user's balances for a year (default: this year). */
+  @Get('me')
+  async mine(@CurrentUser() user: AuthUser, @Query(new ZodValidationPipe(yearQuerySchema)) q: YearQuery) {
+    const year = q.year ?? this.balances.currentYear();
+    return { year, balances: await this.balances.forUser(user.id, year) };
+  }
+
+  /** Admin: every active employee's balances for a year. */
+  @Roles(Role.ADMIN)
+  @Get()
+  async overview(@Query(new ZodValidationPipe(yearQuerySchema)) q: YearQuery) {
+    const year = q.year ?? this.balances.currentYear();
+    return { year, employees: await this.balances.overview(year) };
+  }
+
+  /** Admin: allocate a leave year for all active employees. Running it twice creates nothing new. */
+  @Roles(Role.ADMIN)
+  @Post('allocate')
+  @HttpCode(200)
+  allocate(@Body(new ZodValidationPipe(z.object({ year: z.number().int().min(2000).max(2100) }))) body: { year: number }) {
+    return this.balances.allocateYearForAll(body.year);
+  }
+
+  @Roles(Role.ADMIN)
+  @Get(':id/transactions')
+  async transactions(@Param('id', IdPipe) id: number) {
+    return { transactions: await this.balances.transactions(id) };
+  }
+
+  /** Admin: add or remove days with a reason (recorded in the ledger and audit log). */
+  @Roles(Role.ADMIN)
+  @Post(':id/adjust')
+  @HttpCode(200)
+  async adjust(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', IdPipe) id: number,
+    @Body(new ZodValidationPipe(adjustSchema)) body: AdjustInput,
+  ) {
+    return { balance: await this.balances.adjust(actor, id, body.days, body.reason) };
+  }
+}

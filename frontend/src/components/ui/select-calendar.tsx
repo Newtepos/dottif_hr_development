@@ -2,7 +2,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import type { DateRange } from "react-day-picker";
+import type { DateRange, Matcher } from "react-day-picker";
 import { useEffect } from "react";
 
 interface SelectCalendarProps {
@@ -10,9 +10,11 @@ interface SelectCalendarProps {
     onChange?: (value: DateRange | undefined) => void;
     isError?: boolean;
     className?: string;
+    /** Days that cannot be picked, e.g. weekends and public holidays. */
+    disabled?: Matcher | Matcher[];
 }
 
-const SelectCalendar = ({ value, onChange, isError, className }: SelectCalendarProps) => {
+const SelectCalendar = ({ value, onChange, isError, className, disabled }: SelectCalendarProps) => {
     const [dateRange, setDateRange] = useState<DateRange | undefined>(value);
 
     useEffect(() => {
@@ -43,6 +45,8 @@ const SelectCalendar = ({ value, onChange, isError, className }: SelectCalendarP
                     selected={dateRange}
                     onSelect={handleSelect}
                     numberOfMonths={1}
+                    disabled={disabled}
+                    defaultMonth={dateRange?.from}
                 />
             </PopoverContent>
         </Popover>

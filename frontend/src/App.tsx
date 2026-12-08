@@ -7,6 +7,9 @@ import LeaveApproval from './pages/LeaveApproval'
 import AccessDenied from './pages/AccessDenied'
 import EmployeeList from './pages/admin/EmployeeList'
 import EmployeeForm from './pages/admin/EmployeeForm'
+import LeaveBalances from './pages/admin/LeaveBalances'
+import Holidays from './pages/admin/Holidays'
+import MyRequests from './pages/MyRequests'
 import ProtectedRoute from './components/ProtectedRoute'
 import AppLayout from './components/AppLayout'
 import { loadSession } from './utils/auth'
@@ -28,6 +31,7 @@ function App() {
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
             <Route path="/main" element={<Main />} />
             <Route path="/leave-request" element={<RequestMangement />} />
+            <Route path="/my-requests" element={<MyRequests />} />
             <Route
               path="/leave-approval"
               element={<ProtectedRoute roles={['SUPERVISOR', 'ADMIN']}><LeaveApproval /></ProtectedRoute>}
@@ -43,6 +47,14 @@ function App() {
             <Route
               path="/admin/employees/:id"
               element={<ProtectedRoute roles={['ADMIN']}><EmployeeForm /></ProtectedRoute>}
+            />
+            <Route
+              path="/admin/leave-balances"
+              element={<ProtectedRoute roles={['ADMIN']}><LeaveBalances /></ProtectedRoute>}
+            />
+            <Route
+              path="/admin/holidays"
+              element={<ProtectedRoute roles={['ADMIN']}><Holidays /></ProtectedRoute>}
             />
             <Route path="/access-denied" element={<AccessDenied />} />
           </Route>

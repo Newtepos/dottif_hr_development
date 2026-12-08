@@ -10,6 +10,8 @@ export const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   /** Public URL of the app, used for links in emails. */
   APP_URL: z.string().url().default('http://localhost:5173'),
+  /** Company time zone: decides what "today" and "this year" mean. */
+  APP_TIMEZONE: z.string().default('Asia/Bangkok'),
 
   /** Email: "smtp" talks to Mailpit locally, "resend" sends real email. */
   MAIL_DRIVER: z.enum(['smtp', 'resend']).default('smtp'),

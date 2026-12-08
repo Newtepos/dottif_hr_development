@@ -1,249 +1,306 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { DateRange } from 'react-day-picker';
 import TabSelector from './TabSelector';
-import ShiftChangeForm from './ShiftChangeForm';
-import { z } from 'zod';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useStore } from '@/store';
-import type { formItem, LeaveType } from '@/types/form';
-import axiosInstance from "@/utils/axios";
+import SelectCalendar from '@/components/ui/select-calendar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { leaveApi, type LeaveRequestFields } from '@/api/leave';
+import type { DayPortion } from '@/types/leave';
+import { apiErrorMessage } from '@/utils/auth';
+import { formatDays, toIsoDay } from '@/utils/format';
 
-type LeaveRemainingDaysResponse = {
-    data: {
-        leaveBalance: LeaveRemainingDays[]
-    }
-}
+type TabMenu = 'Leave' | 'Shift Change';
+const tabMenu: TabMenu[] = ['Leave', 'Shift Change'];
 
-type LeaveRemainingDays = {
-    leaveTypeId: number;
-    totalDays: number;
-    usedDays: number;
-    remainingDays: number;
-}
-
-
-type form = formItem[];
-type tabMenuType = 'Leave' | 'Shift Change';
-type LeaveTypeOptionResponse = {
-    data: {
-        message: string;
-        leaveTypeList: LeaveType[];
-    }
-}
+const PortionChoice = ({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: DayPortion;
+  options: { value: DayPortion; label: string }[];
+  onChange: (v: DayPortion) => void;
+}) => (
+  <div className="flex flex-row gap-2 justify-between items-start">
+    <span className="text-xs font-bold pt-1">{label}</span>
+    <RadioGroup value={value} onValueChange={(v) => onChange(v as DayPortion)} className="flex flex-col gap-1.5 w-[170px]">
+      {options.map((o) => (
+        <div key={o.value} className="flex items-center gap-2">
+          <RadioGroupItem value={o.value} id={`${label}-${o.value}`} className="cursor-pointer" />
+          <Label htmlFor={`${label}-${o.value}`} className="text-xs cursor-pointer font-normal">
+            {o.label}
+          </Label>
+        </div>
+      ))}
+    </RadioGroup>
+  </div>
+);
 
 const RequestForm = () => {
-    const [leaveTypeList, setLeaveTypeList] = useState<LeaveType[]>([]);
-    const dateTypeOption = [{ id: 1, name: 'Day' }, { id: 2, name: 'Half Day' }];
-    const leaveSessionOption = [{ id: 1, name: 'First Half' }, { id: 2, name: 'Second Half' }, { id: 3, name: 'Full Day' }];
-    const [leaveRemainingDays, setLeaveRemainingDays] = useState<LeaveRemainingDays[]>([]);
-    const [activeLeaveRemainingDays, setActiveLeaveRemainingDays] = useState<LeaveRemainingDays | null>(null);
-    const [useLeaveDays, setUseLeaveDays] = useState<number>(0);
-    const tabMenu : tabMenuType[] = ['Leave', 'Shift Change'];
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<TabMenu>('Leave');
+  const [leaveTypeId, setLeaveTypeId] = useState<string>('');
+  const [range, setRange] = useState<DateRange | undefined>();
+  const [startPortion, setStartPortion] = useState<DayPortion>('FULL_DAY');
+  const [endPortion, setEndPortion] = useState<DayPortion>('FULL_DAY');
+  const [reason, setReason] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [success, setSuccess] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
 
-    const { user } = useStore();
+  const { data: leaveTypes = [] } = useQuery({ queryKey: ['leave-types'], queryFn: leaveApi.types });
+  const selectableTypes = leaveTypes.filter((t) => t.category !== 'SHIFT_CHANGE');
+  const type = selectableTypes.find((t) => String(t.id) === leaveTypeId);
 
+  const year = range?.from?.getFullYear() ?? new Date().getFullYear();
+  const { data: holidays = [] } = useQuery({ queryKey: ['holidays', year], queryFn: () => leaveApi.holidays(year) });
+  const holidayDates = useMemo(() => holidays.map((h) => new Date(`${h.date}T00:00:00`)), [holidays]);
 
-    const LeaveFormMenu : form = [
-        { label: 'Leave Type', name: 'leaveTypeId', value: '', type: 'select', menu: leaveTypeList, disabled: false, isError: false, canBeEmpty: false, 
-            schema: z.string().min(1, { message: 'Leave Type is required' }) 
-        },
-        { label: 'Leave Date', name: 'leaveDate', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
-            from: z.date(),
-            to: z.date()
-        }) },
-        { label: 'Date Type', name: 'dateType', value: '', type: 'radio', menu: dateTypeOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Date Type is required' }) },
-        { label: 'Leave Session', name: 'leaveSession', value: '', type: 'select', menu: leaveSessionOption, disabled: false, isError: false, canBeEmpty: false, schema: z.string().min(1, { message: 'Leave Session is required' }) },
-        { label: 'Remarks', name: 'remarks', value: '', type: 'textarea', disabled: false, isError: false, canBeEmpty: true, schema: z.string().optional() },
-        { label: 'Attachment', name: 'attachment', value: '', type: 'file', disabled: false, isError: false, canBeEmpty: true, schema: z.any().optional() },
-    ];
+  const startDate = range?.from ? toIsoDay(range.from) : '';
+  const endDate = range?.to ? toIsoDay(range.to) : startDate;
+  const singleDay = !!startDate && startDate === endDate;
 
-    const ShiftChangeFormMenu : form = [
-        { label: 'Shift Change Date', name: 'shiftChangeDate', value: undefined, type: 'date', disabled: false, isError: false, canBeEmpty: false, schema: z.object({
-            from: z.date(),
-            to: z.date()
-        }) },
-    ];
-
-    const [activeTab, setActiveTab] = useState<tabMenuType>('Leave');
-    const [currentFormMenu, setCurrentFormMenu] = useState<form>(LeaveFormMenu);
-
-    const formSchemaObject: Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }> = currentFormMenu.reduce((acc, field) => {
-        if (field.schema) acc[field.name] = field.schema;
-        return acc;
-    }, {} as Record<string, z.ZodType<any, any, any> & { _def: { typeName: string } }>)
-
-    const formSchema = z.object(formSchemaObject)
-
-    const LeaveForm = useForm<z.infer<typeof formSchema>>({
-        resolver: zodResolver(formSchema)
-    })
-
-    useEffect(() => {
-        const fetchLeaveRemainingDays = async () => {
-            const response: LeaveRemainingDaysResponse = await axiosInstance.get("/leave/leave-remaining-days");
-            setLeaveRemainingDays(response.data.leaveBalance)
+  const fields: LeaveRequestFields | null =
+    type && startDate
+      ? {
+          leaveTypeId: type.id,
+          startDate,
+          endDate,
+          startPortion,
+          endPortion: singleDay ? startPortion : endPortion,
+          reason: reason.trim() || undefined,
         }
-        fetchLeaveRemainingDays();
-    }, []);
+      : null;
 
-    useEffect(() => {
-        const fetchLeaveTypeList = async () => {
-            const response: LeaveTypeOptionResponse = await axiosInstance.get("/leave/leave-type-option");
-            const leaveTypeList = response.data.leaveTypeList.map((leaveType) => ({
-                id: leaveType.id,
-                name: leaveType.name
-            }));
-            setLeaveTypeList(leaveTypeList);
-            setCurrentFormMenu(LeaveFormMenu.map(e => {
-                if (e.label === "Leave Type") {
-                    e.menu = leaveTypeList;
-                }
-                return e;
-            }));
-        }
-        fetchLeaveTypeList();
-    }, []);
+  // Live day count and balance check from the API (the same rules it uses on submit).
+  const preview = useQuery({
+    queryKey: ['leave-preview', fields && { ...fields, reason: undefined }],
+    queryFn: () => leaveApi.preview(fields!),
+    enabled: !!fields,
+    retry: false,
+  });
 
-    useEffect(() => {
-        const dateType = LeaveForm.watch("dateType");
-        
-        if (!dateType) return;
-        
-        const isDay = dateType == 1
-        const formMenu = currentFormMenu.map(e => {
-            if (e.label === "Leave Session") {
-                return {
-                    ...e,
-                    disabled: false,
-                    menu: isDay ? leaveSessionOption.filter(option => option.name == "Full Day") : leaveSessionOption.filter(option => option.name != "Full Day")
-                }
-            }
-            return e
-        })
-        setCurrentFormMenu(formMenu)
-        LeaveForm.setValue("leaveSession", isDay ? "3" : null)
+  const submit = useMutation({
+    mutationFn: () => leaveApi.create(fields!, file),
+    onSuccess: (req) => {
+      setSuccess(`${req.leaveType.name} request for ${formatDays(req.totalDays)} sent to your supervisor.`);
+      setRange(undefined);
+      setReason('');
+      setFile(null);
+      setStartPortion('FULL_DAY');
+      setEndPortion('FULL_DAY');
+      if (fileInput.current) fileInput.current.value = '';
+      queryClient.invalidateQueries({ queryKey: ['my-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['my-requests'] });
+    },
+  });
 
-    }, [LeaveForm.watch("dateType")]);
+  const enough = preview.data?.years.every((y) => y.enough) ?? false;
+  const needsReason = !!type?.requiresReason && !reason.trim();
+  const needsFile = !!preview.data?.attachmentRequired && !file;
+  const canSubmit = !!fields && preview.isSuccess && enough && !needsReason && !needsFile && !submit.isPending;
 
-    useEffect(() => {
-        if (activeTab === 'Leave') {
-            setCurrentFormMenu(LeaveFormMenu);
-            LeaveForm.reset();
-        } else if (activeTab === 'Shift Change') {
-            setCurrentFormMenu(ShiftChangeFormMenu);
-            LeaveForm.reset();
-        }
-    }, [activeTab])
+  const changePortion = (v: DayPortion) => {
+    setStartPortion(v);
+    setSuccess('');
+  };
 
-    useEffect(() => {
-        const leaveTypeId = LeaveForm.watch("leaveTypeId");
-        const activeLeaveRemainingDays = leaveRemainingDays.find(e => e.leaveTypeId == leaveTypeId);
-        setActiveLeaveRemainingDays(activeLeaveRemainingDays || null);
-    }, [LeaveForm.watch("leaveTypeId")])
-
-    useEffect(() => {
-        const leaveDate = LeaveForm.watch("leaveDate");
-        const dateType = LeaveForm.watch("dateType");
-        if (!leaveDate || !dateType) return;
-        let daysRequested = 0;
-        if (dateType == 2)  {
-            daysRequested = 0.5;
-            const isSameDate = leaveDate.from.getTime() === leaveDate.to.getTime();
-            if (!isSameDate) LeaveForm.setValue('leaveDate', {
-                from: leaveDate.from,
-                to: leaveDate.from
-            })
-        }
-        else daysRequested = (leaveDate.to.getTime() - leaveDate.from.getTime()) / (1000 * 60 * 60 * 24) + 1;
-        setUseLeaveDays(daysRequested);
-    }, [LeaveForm.watch("leaveDate"), LeaveForm.watch("dateType")])
-    
-    
-    const onSubmit = async (data: z.infer<typeof formSchema>) => {
-        const currentFormMenu = activeTab === 'Leave' ? LeaveFormMenu : ShiftChangeFormMenu;
-        const defaultValues = currentFormMenu.reduce((acc, field) => {
-                acc[field.name] = field.value;
-                return acc;
-            }, {} as Record<string, any>);
-        const isSameData = data["leaveDate"].from.getTime() === data["leaveDate"].to.getTime();
-        const daysRequested = isSameData ? 1 : (data["leaveDate"].to.getTime() - data["leaveDate"].from.getTime()) / (1000 * 60 * 60 * 24) + 1;
-        
-        // Create FormData for file upload support
-        const formData = new FormData();
-        formData.append('userId', user?.id?.toString() || '');
-        formData.append('startDate', data["leaveDate"].from.toISOString());
-        formData.append('endDate', data["leaveDate"].to.toISOString());
-        formData.append('daysRequested', daysRequested.toString());
-        formData.append('leaveTypeId', data["leaveTypeId"]);
-        formData.append('dateType', data["dateType"]);
-        formData.append('leaveSession', data["leaveSession"]);
-        if (data["remarks"]) {
-            formData.append('remarks', data["remarks"]);
-        }
-        
-        // Handle file attachment
-        if (data["attachment"] && data["attachment"] instanceof FileList && data["attachment"].length > 0) {
-            formData.append('file', data["attachment"][0]);
-        }
-                
-        await axiosInstance.post("/leave", formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
-        setLeaveRemainingDays(leaveRemainingDays.map(e => {
-            if (e.leaveTypeId == data["leaveTypeId"]) {
-                return {
-                    ...e,
-                    remainingDays: e.remainingDays - daysRequested
-                }
-            }
-            return e;
-        }));
-        setUseLeaveDays(0);
-        LeaveForm.reset(defaultValues);    
-    }
-
-    return (
-        <div className="request-form w-[320px] min-h-[520px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
-            <div className="top-wrapper">
-                <div className="request-form-title text-[#357a67] text-[22px] font-bold">Request Form</div>
-                <div className="mt-2">
-                    <TabSelector tab={activeTab} tabMenu={tabMenu} setActiveTab={setActiveTab} />
-                </div>
-                <div className="mt-6">
-                    <ShiftChangeForm form={LeaveForm} formField={currentFormMenu} onSubmit={onSubmit} />
-                </div>
-            </div>
-            <div className="bottom-wrapper flex flex-col gap-3 pt-5">
-                <div className="leave-result-wrapper">
-                    { 
-                        activeLeaveRemainingDays &&  useLeaveDays > 0 && 
-                            <div className="active-remaining-days bg-black text-white rounded-[8px] py-2 px-4">
-                            <div className="active-remaining-days-item">
-                                { activeLeaveRemainingDays &&
-                                    <div className="flex items-center gap-2">
-                                        <p className="text-white text-[12px]">Remaining Days:</p>
-                                        <p className={`text-[12px] font-bold ${useLeaveDays > (activeLeaveRemainingDays?.remainingDays || 0) ? 'text-[#FF0000]' : 'text-[#39F3BE]'}`}>{activeLeaveRemainingDays?.remainingDays} {activeLeaveRemainingDays?.remainingDays > 1 ? 'Days' : 'Day'}</p>
-                                    </div>
-                                }
-                            </div>
-                            <div className="active-use-leave-days-item pt-1">
-                                { useLeaveDays > 0 &&
-                                    <div className="flex items-center gap-2">
-                                        <p className="text-white text-[12px]">Leave:</p>
-                                        <p className={`text-[12px] font-bold ${useLeaveDays > (activeLeaveRemainingDays?.remainingDays || 0) ? 'text-[#FF0000]' : 'text-[#39F3BE]'}`}>{useLeaveDays} {useLeaveDays > 1 ? 'Days' : 'Day'}</p>
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    }
-                </div>
-                <button type="submit" disabled={useLeaveDays > (activeLeaveRemainingDays?.remainingDays || 0)} form="shift-change-form" className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer disabled:bg-[#EAEAEA] disabled:text-[#999999] disabled:cursor-not-allowed">Submit</button>
-            </div>
+  return (
+    <div className="request-form w-full max-w-[360px] min-h-[520px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
+      <div className="top-wrapper">
+        <div className="request-form-title text-[#357a67] text-[22px] font-bold">Request Form</div>
+        <div className="mt-2">
+          <TabSelector tab={activeTab} tabMenu={tabMenu} setActiveTab={setActiveTab} />
         </div>
-    )
-}
+
+        {activeTab === 'Shift Change' ? (
+          <div className="mt-8 text-sm text-[#59554D]">
+            Shift Change credit requests and Shift Change Leave are coming in the next update.
+          </div>
+        ) : (
+          <form
+            id="leave-form"
+            className="mt-6 flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (canSubmit) submit.mutate();
+            }}
+          >
+            <div className="flex flex-row gap-2 justify-between items-center">
+              <span className="text-xs font-bold">Leave Type</span>
+              <div className="w-[170px]">
+                <Select
+                  value={leaveTypeId}
+                  onValueChange={(v) => {
+                    setLeaveTypeId(v);
+                    setSuccess('');
+                  }}
+                >
+                  <SelectTrigger className="text-xs w-full bg-white">
+                    <SelectValue placeholder="Select leave type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectableTypes.map((t) => (
+                      <SelectItem key={t.id} value={String(t.id)} className="text-xs">
+                        {t.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex flex-row gap-2 justify-between items-center">
+              <span className="text-xs font-bold">Leave Date</span>
+              <div className="w-[170px]">
+                <SelectCalendar
+                  value={range}
+                  onChange={(r) => {
+                    setRange(r);
+                    setSuccess('');
+                  }}
+                  disabled={[{ dayOfWeek: [0, 6] }, ...holidayDates]}
+                />
+              </div>
+            </div>
+
+            {startDate &&
+              (singleDay ? (
+                <PortionChoice
+                  label="Day Type"
+                  value={startPortion}
+                  onChange={changePortion}
+                  options={[
+                    { value: 'FULL_DAY', label: 'Full day' },
+                    { value: 'MORNING', label: 'Morning (half day)' },
+                    { value: 'AFTERNOON', label: 'Afternoon (half day)' },
+                  ]}
+                />
+              ) : (
+                <>
+                  <PortionChoice
+                    label="First Day"
+                    value={startPortion === 'MORNING' ? 'FULL_DAY' : startPortion}
+                    onChange={changePortion}
+                    options={[
+                      { value: 'FULL_DAY', label: 'Full day' },
+                      { value: 'AFTERNOON', label: 'Afternoon only' },
+                    ]}
+                  />
+                  <PortionChoice
+                    label="Last Day"
+                    value={endPortion === 'AFTERNOON' ? 'FULL_DAY' : endPortion}
+                    onChange={setEndPortion}
+                    options={[
+                      { value: 'FULL_DAY', label: 'Full day' },
+                      { value: 'MORNING', label: 'Morning only' },
+                    ]}
+                  />
+                </>
+              ))}
+
+            <div className="flex flex-row gap-2 justify-between items-start">
+              <span className="text-xs font-bold pt-1">
+                Reason{type?.requiresReason ? ' *' : ''}
+              </span>
+              <Textarea
+                placeholder={type?.requiresReason ? 'Required' : 'Optional'}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={3}
+                maxLength={1000}
+                className="!text-xs bg-white w-[170px] h-[76px]"
+              />
+            </div>
+
+            {type?.allowsAttachment && (
+              <div className="flex flex-row gap-2 justify-between items-start">
+                <span className="text-xs font-bold pt-1">
+                  Attachment{preview.data?.attachmentRequired ? ' *' : ''}
+                </span>
+                <div className="w-[170px]">
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    className="text-xs w-full file:mr-2 file:rounded file:border-0 file:bg-[#EAEAEA] file:px-2 file:py-1 file:text-xs"
+                  />
+                  <div className="text-[10px] text-[#919191] mt-1">
+                    PNG, JPEG or PDF, max 5 MB
+                    {type.attachmentRequiredOver !== null &&
+                      ` · required above ${formatDays(type.attachmentRequiredOver)}`}
+                  </div>
+                </div>
+              </div>
+            )}
+          </form>
+        )}
+      </div>
+
+      {activeTab === 'Leave' && (
+        <div className="bottom-wrapper flex flex-col gap-3 pt-5">
+          {preview.isError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-xs">
+              {apiErrorMessage(preview.error)}
+            </div>
+          )}
+          {preview.data && (
+            <div className="bg-black text-white rounded-[8px] py-2 px-4 text-[12px]">
+              <div className="flex justify-between">
+                <span>Leave:</span>
+                <span className={`font-bold ${enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
+                  {formatDays(preview.data.totalDays)}
+                </span>
+              </div>
+              {preview.data.years.map((y) => (
+                <div key={y.year} className="flex justify-between pt-1">
+                  <span>Available {preview.data.years.length > 1 ? y.year : ''}:</span>
+                  <span className={`font-bold ${y.enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
+                    {formatDays(y.available)}
+                    {preview.data.years.length > 1 ? ` (uses ${y.days})` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {(needsReason || needsFile) && preview.data && (
+            <div className="text-[11px] text-[#B3261E]">
+              {needsReason ? 'Please add a reason. ' : ''}
+              {needsFile ? 'Please attach a supporting document.' : ''}
+            </div>
+          )}
+          {submit.isError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-xs">
+              {apiErrorMessage(submit.error)}
+            </div>
+          )}
+          {success && (
+            <div className="bg-green-50 border border-green-200 text-green-800 rounded-[8px] px-3 py-2 text-xs">
+              {success}{' '}
+              <Link to="/my-requests" className="underline font-semibold">
+                View my requests
+              </Link>
+            </div>
+          )}
+          <button
+            type="submit"
+            form="leave-form"
+            disabled={!canSubmit}
+            className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer disabled:bg-[#EAEAEA] disabled:text-[#999999] disabled:cursor-not-allowed"
+          >
+            {submit.isPending ? 'Sending...' : 'Submit'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export default RequestForm;
-

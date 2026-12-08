@@ -20,6 +20,10 @@ const Main = () => {
           <div className="font-semibold text-[#2F2F2F]">Request leave</div>
           <div className="text-sm text-[#59554D] mt-1">Annual, Business, Medical or Shift Change leave</div>
         </Link>
+        <Link to="/my-requests" className="rounded-xl border border-[#E5E0D6] bg-white p-5 hover:shadow-md transition-shadow">
+          <div className="font-semibold text-[#2F2F2F]">My requests</div>
+          <div className="text-sm text-[#59554D] mt-1">Status, balances and cancelling pending requests</div>
+        </Link>
         {(user.role === 'SUPERVISOR' || user.role === 'ADMIN') && (
           <Link to="/leave-approval" className="rounded-xl border border-[#E5E0D6] bg-white p-5 hover:shadow-md transition-shadow">
             <div className="font-semibold text-[#2F2F2F]">Approvals</div>

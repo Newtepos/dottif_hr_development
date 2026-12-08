@@ -49,6 +49,16 @@ Demo accounts (password `ChangeMe123!`, from `SEED_PASSWORD`):
 Roles: **Employee** (own requests), **Supervisor** (+ approvals for their team), **Administrator** (+ Employees page).
 Sessions use an httpOnly cookie that lasts 8 hours. Deactivated users are signed out on their next request.
 
+## Leave rules (Stage 3)
+
+- Weekends and the public holidays on the **Holidays** page are not counted. A request can't start or end on one.
+- Half days: a single day can be a morning or an afternoon. In a range, the first day can be an afternoon and the last day a morning.
+- Annual Leave: 6 days a year, or 8 once someone has 3 full years of service on 1 January. In the year someone joins: `floor(6 × (12 − start month) / 12)`.
+- Business Leave: up to 6 days a year, and a reason is required. Medical Leave: up to 30 days, with an attachment required over 3 days (PNG, JPEG or PDF, max 5 MB).
+- Days are reserved as soon as a request is submitted, so pending requests can't overspend a balance. Cancelling a pending request gives the days back.
+- Balances for a year are created automatically the first time they're needed. Admins can also create them for everyone with **Allocate**.
+- Every balance change is kept in a history (allocation, reserve, release, use, adjustment with reason) on the **Leave Balances** page.
+
 ## Tests
 
 ```bash
@@ -96,9 +106,12 @@ backend/
   src/auth/                   login, logout, /auth/me, guards (@Public, @Roles)
   src/users/                  employee management (admin), team (supervisor), AccessService
   src/audit/                  audit log writer
+  src/leave/                  leave requests, balances + history, holidays, day counting rules
+  src/storage/                attachments (local folder in dev, S3/R2 in production)
   src/database/seed.ts        leave types + demo users
 frontend/
-  src/pages/                  Login, Main, Request Leave, Approvals, admin/Employees, Access Denied
+  src/pages/                  Login, Main, Request Leave, My Requests, Approvals, Access Denied
+  src/pages/admin/            Employees, Leave Balances, Holidays
   src/components/AppLayout    role-based menu
   src/api/                    API calls
 ```

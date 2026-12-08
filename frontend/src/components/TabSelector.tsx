@@ -6,7 +6,7 @@ const TabSelector = <T extends string>({ tab, tabMenu, setActiveTab }: { tab: T,
     return (
         <div className="tab-selector flex gap-2">
             {tabMenu.map((tabItem) => (
-                <div className={`${tabMenuStle} ${tab === tabItem ? activeStyle : inactiveStyle}`} onClick={() => setActiveTab(tabItem)}>{tabItem}</div>
+                <div key={tabItem} className={`${tabMenuStle} ${tab === tabItem ? activeStyle : inactiveStyle}`} onClick={() => setActiveTab(tabItem)}>{tabItem}</div>
             ))}
         </div>
     )

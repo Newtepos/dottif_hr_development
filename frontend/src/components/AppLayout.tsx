@@ -13,8 +13,11 @@ type NavItem = { to: string; label: string; roles?: Role[] };
 const NAV_ITEMS: NavItem[] = [
   { to: '/main', label: 'Home' },
   { to: '/leave-request', label: 'Request Leave' },
+  { to: '/my-requests', label: 'My Requests' },
   { to: '/leave-approval', label: 'Approvals', roles: ['SUPERVISOR', 'ADMIN'] },
   { to: '/admin/employees', label: 'Employees', roles: ['ADMIN'] },
+  { to: '/admin/leave-balances', label: 'Leave Balances', roles: ['ADMIN'] },
+  { to: '/admin/holidays', label: 'Holidays', roles: ['ADMIN'] },
 ];
 
 const AppLayout = () => {
