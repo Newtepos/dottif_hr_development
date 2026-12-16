@@ -196,8 +196,8 @@ const Pending = () => {
 
   if (error) return <div className="bg-red-100 border border-red-300 text-red-700 px-3 py-2 rounded">{apiErrorMessage(error)}</div>;
   return (
-    <div className="flex flex-col md:flex-row gap-4 items-start">
-      <div className="flex flex-col gap-3 w-full md:w-[380px] shrink-0">
+    <div className="flex flex-col lg:flex-row gap-4 items-start">
+      <div className="flex flex-col gap-3 w-full lg:w-[380px] shrink-0">
         {isLoading && <div className="text-center py-6 text-[#59554D]">Loading...</div>}
         {!isLoading && items.length === 0 && (
           <div className="bg-white/90 rounded-[12px] p-6 text-center text-[#59554D]">Nothing waiting for you. 🎉</div>
@@ -221,7 +221,7 @@ const Pending = () => {
           );
         })}
       </div>
-      <div className="flex-1 w-full md:max-w-[460px]">
+      <div className="flex-1 w-full lg:max-w-[460px]">
         {current && <Detail key={keyOf(current)} item={current} onDone={() => setSelected(null)} />}
       </div>
     </div>
@@ -318,7 +318,7 @@ const LeaveApproval = () => {
   const count = (data?.leave.length ?? 0) + (data?.shift.length ?? 0);
 
   return (
-    <div className="flex-1 bg-[#F6F1E8] px-4 py-6 md:px-[84px] md:py-[48px]">
+    <div className="flex-1 bg-[#F6F1E8] px-4 py-6 md:px-8 lg:px-[84px] md:py-[48px]">
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h1 className="text-2xl font-bold text-[#2F2F2F]">

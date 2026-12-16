@@ -11,7 +11,7 @@ const RequestMangement = () => {
 
   return (
     <div
-      className="login-container bg-cover bg-center bg-no-repeat flex-1 flex flex-col items-center gap-6 px-4 py-8 md:px-[84px] md:py-[60px]"
+      className="login-container bg-cover bg-center bg-no-repeat flex-1 flex flex-col items-center gap-6 px-4 py-8 md:px-8 lg:px-[84px] md:py-[60px]"
       style={{ backgroundImage: `url(${loginBackground})` }}
     >
       {data && (

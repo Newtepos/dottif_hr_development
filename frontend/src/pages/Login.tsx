@@ -41,19 +41,19 @@ const Login = () => {
     }
     
   return (
-    <div className="login-container bg-cover bg-center bg-no-repeat h-full flex items-center justify-center px-[84px] py-[84px]" style={{ backgroundImage: `url(${loginBackground})` }}>
-        <div className="login-wrapper bg-white rounded-[12px] shadow-md w-[1180px] h-full flex">
-            <div className="left-panel flex-1 rounded-l-[12px] bg-no-repeat bg-cover" style={{ backgroundImage: `url(${loginMain})` }}></div>
-            <div className="right-panel w-[436px] rounded-r-[12px] bg-white px-[60px] pt-[140px]">
+    <div className="login-container bg-cover bg-center bg-no-repeat min-h-full flex items-center justify-center px-4 py-6 sm:px-8 sm:py-10 lg:px-[84px]" style={{ backgroundImage: `url(${loginBackground})` }}>
+        <div className="login-wrapper bg-white rounded-[12px] shadow-md w-full max-w-[440px] md:max-w-[1180px] md:min-h-[560px] lg:min-h-[640px] flex overflow-hidden">
+            <div className="left-panel hidden md:block flex-1 min-w-0 bg-no-repeat bg-cover bg-center" style={{ backgroundImage: `url(${loginMain})` }}></div>
+            <div className="right-panel w-full md:w-[400px] lg:w-[436px] shrink-0 bg-white px-6 py-10 sm:px-10 lg:px-[60px] flex flex-col justify-center">
                 <div className="logo-wrapper flex items-center gap-1">
-                    <img className="w-[58px] h-[58px]" src={logo} alt="logo" />
+                    <img className="w-[48px] h-[48px] sm:w-[58px] sm:h-[58px]" src={logo} alt="logo" />
                     <div className="flex flex-col">
-                        <div className="tracking-[5px] text-2xl text-[#2F2F2F] leading-[28px]">DOTTIF</div>
-                        <div className="tracking-[5px] text-2xl text-[#2F2F2F] leading-[28px]">INTERIOR</div>
+                        <div className="tracking-[5px] text-xl sm:text-2xl text-[#2F2F2F] leading-[24px] sm:leading-[28px]">DOTTIF</div>
+                        <div className="tracking-[5px] text-xl sm:text-2xl text-[#2F2F2F] leading-[24px] sm:leading-[28px]">INTERIOR</div>
                     </div>
                 </div>
                 <div className="separator border-t-2 border-[#919191] mt-[16px]"></div>
-                <div className="text-2xl font-bold text-[#2F2F2F] mt-[41px]">Sign in</div>
+                <div className="text-2xl font-bold text-[#2F2F2F] mt-8 lg:mt-[41px]">Sign in</div>
                 {error && (
                     <div className="error-message bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded mt-4">
                         {error}
