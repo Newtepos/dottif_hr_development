@@ -55,8 +55,8 @@ const AppLayout = () => {
       <header className="bg-white border-b border-[#E5E0D6] sticky top-0 z-20">
         <div className="flex items-center justify-between px-4 md:px-8 h-16">
           <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2">
-              <img className="w-9 h-9" src={logo} alt="Dottif" />
+            <div className="flex items-center">
+              <img className="w-9 h-9 mr-[14px]" src={logo} alt="Dottif" />
               <span className="tracking-[4px] text-[#2F2F2F] font-medium hidden sm:inline">DOTTIF</span>
             </div>
             <nav className="hidden lg:flex items-center gap-1">
