@@ -2,7 +2,7 @@ import loginBackground from '../assets/login-background.png';
 import loginMain from '../assets/login-main.png';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import logo from '../assets/logo.avif';
+import logo from '../assets/logo.png';
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiErrorMessage, login } from '@/utils/auth';

@@ -8,7 +8,7 @@ import { roleLabel, type Role } from '@/types/auth';
 import { useT, type TranslationKey } from '@/i18n';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { cn } from '@/lib/utils';
-import logo from '../assets/logo.avif';
+import logo from '../assets/logo.png';
 
 type NavItem = { to: string; label: TranslationKey; roles?: Role[] };
 
