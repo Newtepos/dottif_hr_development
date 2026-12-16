@@ -39,7 +39,7 @@ const SelectCalendar = ({ value, onChange, isError, className, disabled }: Selec
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <Button variant="outline" className={`w-full text-xs ${isError ? 'border-red-500' : ''} ${className}`}>
+                <Button variant="outline" className={`w-full h-auto min-h-9 py-2 text-sm font-normal justify-start text-left whitespace-normal ${isError ? 'border-red-500' : ''} ${className}`}>
                     {formatDateRange(dateRange)}
                 </Button>
             </PopoverTrigger>

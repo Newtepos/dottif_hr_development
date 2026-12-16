@@ -10,7 +10,7 @@ const TabSelector = <T extends string>({
     /** Text shown for a tab; defaults to the tab value itself. */
     labelOf?: (tab: T) => string;
 }) => {
-    const tabMenuStle = 'text-[12px] rounded-full cursor-pointer shadow-md px-4 py-2'
+    const tabMenuStle = 'text-sm rounded-full cursor-pointer shadow-md px-4 py-2'
     const activeStyle = 'text-white font-bold bg-black';
     const inactiveStyle = 'font-normal bg-[#EAEAEA]';
 

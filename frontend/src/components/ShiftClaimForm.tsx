@@ -43,11 +43,11 @@ const ShiftClaimForm = () => {
       }}
     >
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-[#59554D]">
+        <p className="text-sm text-[#59554D]">
           {t('shift.intro')}
         </p>
         <div className="flex flex-row gap-2 justify-between items-center">
-          <label htmlFor="work-date" className="text-xs font-bold">
+          <label htmlFor="work-date" className="text-sm font-bold">
             {t('shift.workDate')}
           </label>
           <Input
@@ -59,11 +59,11 @@ const ShiftClaimForm = () => {
               setWorkDate(e.target.value);
               setSuccess('');
             }}
-            className="w-[170px] text-xs bg-white"
+            className="w-[60%] max-w-[220px] shrink-0 bg-white"
           />
         </div>
         <div className="flex flex-row gap-2 justify-between items-center">
-          <label htmlFor="extra-hours" className="text-xs font-bold">
+          <label htmlFor="extra-hours" className="text-sm font-bold">
             {t('shift.extraHours')}
           </label>
           <Input
@@ -78,14 +78,14 @@ const ShiftClaimForm = () => {
               setHours(e.target.value);
               setSuccess('');
             }}
-            className="w-[170px] text-xs bg-white"
+            className="w-[60%] max-w-[220px] shrink-0 bg-white"
           />
         </div>
         {hours !== '' && !hoursValid && (
-          <div className="text-[11px] text-[#B3261E]">{t('shift.hoursRule')}</div>
+          <div className="text-xs text-[#B3261E]">{t('shift.hoursRule')}</div>
         )}
         <div className="flex flex-row gap-2 justify-between items-start">
-          <label htmlFor="shift-details" className="text-xs font-bold pt-1">
+          <label htmlFor="shift-details" className="text-sm font-bold pt-1">
             {t('common.details')}
           </label>
           <Textarea
@@ -95,19 +95,19 @@ const ShiftClaimForm = () => {
             onChange={(e) => setDetails(e.target.value)}
             rows={3}
             maxLength={1000}
-            className="!text-xs bg-white w-[170px] h-[76px]"
+            className="bg-white w-[60%] max-w-[220px] shrink-0 h-[88px]"
           />
         </div>
       </div>
 
       <div className="flex flex-col gap-3 pt-5">
         {submit.isError && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-xs">
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-sm">
             {apiErrorMessage(submit.error)}
           </div>
         )}
         {success && (
-          <div className="bg-green-50 border border-green-200 text-green-800 rounded-[8px] px-3 py-2 text-xs">
+          <div className="bg-green-50 border border-green-200 text-green-800 rounded-[8px] px-3 py-2 text-sm">
             {success}{' '}
             <Link to="/my-requests?tab=shift" className="underline font-semibold">
               {t('shift.viewClaims')}

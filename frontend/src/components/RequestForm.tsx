@@ -33,12 +33,12 @@ const PortionChoice = ({
   onChange: (v: DayPortion) => void;
 }) => (
   <div className="flex flex-row gap-2 justify-between items-start">
-    <span className="text-xs font-bold pt-1">{label}</span>
-    <RadioGroup value={value} onValueChange={(v) => onChange(v as DayPortion)} className="flex flex-col gap-1.5 w-[170px]">
+    <span className="text-sm font-bold pt-1">{label}</span>
+    <RadioGroup value={value} onValueChange={(v) => onChange(v as DayPortion)} className="flex flex-col gap-1.5 w-[60%] max-w-[220px] shrink-0">
       {options.map((o) => (
         <div key={o.value} className="flex items-center gap-2">
           <RadioGroupItem value={o.value} id={`${label}-${o.value}`} className="cursor-pointer" />
-          <Label htmlFor={`${label}-${o.value}`} className="text-xs cursor-pointer font-normal">
+          <Label htmlFor={`${label}-${o.value}`} className="text-sm cursor-pointer font-normal">
             {o.label}
           </Label>
         </div>
@@ -137,7 +137,7 @@ const RequestForm = () => {
   };
 
   return (
-    <div className="request-form w-full max-w-[360px] min-h-[520px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
+    <div className="request-form w-full max-w-[420px] min-h-[520px] px-5 sm:px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
       <div className="top-wrapper">
         <div className="request-form-title text-[#357a67] text-[22px] font-bold">{t('req.title')}</div>
         <div className="mt-2">
@@ -154,8 +154,8 @@ const RequestForm = () => {
             }}
           >
             <div className="flex flex-row gap-2 justify-between items-center">
-              <span className="text-xs font-bold">{t('req.leaveType')}</span>
-              <div className="w-[170px]">
+              <span className="text-sm font-bold">{t('req.leaveType')}</span>
+              <div className="w-[60%] max-w-[220px] shrink-0">
                 <Select
                   value={leaveTypeId}
                   onValueChange={(v) => {
@@ -164,12 +164,12 @@ const RequestForm = () => {
                     setSuccess('');
                   }}
                 >
-                  <SelectTrigger className="text-xs w-full bg-white">
+                  <SelectTrigger className="text-sm w-full bg-white">
                     <SelectValue placeholder={t('req.selectType')} />
                   </SelectTrigger>
                   <SelectContent>
                     {selectableTypes.map((lt) => (
-                      <SelectItem key={lt.id} value={String(lt.id)} className="text-xs">
+                      <SelectItem key={lt.id} value={String(lt.id)} className="text-sm">
                         {leaveTypeName(lt)}
                       </SelectItem>
                     ))}
@@ -179,8 +179,8 @@ const RequestForm = () => {
             </div>
 
             <div className="flex flex-row gap-2 justify-between items-center">
-              <span className="text-xs font-bold">{t('req.leaveDate')}</span>
-              <div className="w-[170px]">
+              <span className="text-sm font-bold">{t('req.leaveDate')}</span>
+              <div className="w-[60%] max-w-[220px] shrink-0">
                 <SelectCalendar
                   value={range}
                   onChange={(r) => {
@@ -208,8 +208,8 @@ const RequestForm = () => {
                   />
                   {hourly && (
                     <div className="flex flex-row gap-2 justify-between items-start">
-                      <span className="text-xs font-bold pt-2">{t('req.hoursLabel')}</span>
-                      <div className="w-[170px]">
+                      <span className="text-sm font-bold pt-2">{t('req.hoursLabel')}</span>
+                      <div className="w-[60%] max-w-[220px] shrink-0">
                         <Input
                           type="number"
                           inputMode="decimal"
@@ -222,9 +222,9 @@ const RequestForm = () => {
                             setHours(e.target.value);
                             setSuccess('');
                           }}
-                          className="!text-xs bg-white"
+                          className="bg-white"
                         />
-                        <div className={`text-[10px] mt-1 ${hours !== '' && !hoursValid ? 'text-[#B3261E]' : 'text-[#919191]'}`}>
+                        <div className={`text-xs mt-1 ${hours !== '' && !hoursValid ? 'text-[#B3261E]' : 'text-[#919191]'}`}>
                           {t('req.hoursRule', { max: hoursPerDay - 0.5 })}
                         </div>
                       </div>
@@ -256,13 +256,13 @@ const RequestForm = () => {
 
             {isShift && (
               <div className="flex flex-row gap-2 justify-between items-start">
-                <span className="text-xs font-bold pt-1">{t('common.credits')}</span>
-                <div className="w-[170px] text-xs">
+                <span className="text-sm font-bold pt-1">{t('common.credits')}</span>
+                <div className="w-[60%] max-w-[220px] shrink-0 text-sm">
                   {usableCredits.length === 0 ? (
                     <div className="text-[#B3261E] pt-1">{t('req.noCredits')}</div>
                   ) : (
                     <>
-                      <div className="text-[10px] text-[#919191] pb-1">
+                      <div className="text-xs text-[#919191] pb-1">
                         {t('req.creditsHint', { n: credits?.hoursPerDay ?? hoursPerDay })}
                       </div>
                       {usableCredits.map((c) => (
@@ -291,7 +291,7 @@ const RequestForm = () => {
             )}
 
             <div className="flex flex-row gap-2 justify-between items-start">
-              <span className="text-xs font-bold pt-1">
+              <span className="text-sm font-bold pt-1">
                 {t('common.reason')}{type?.requiresReason ? ' *' : ''}
               </span>
               <Textarea
@@ -300,24 +300,24 @@ const RequestForm = () => {
                 onChange={(e) => setReason(e.target.value)}
                 rows={3}
                 maxLength={1000}
-                className="!text-xs bg-white w-[170px] h-[76px]"
+                className="bg-white w-[60%] max-w-[220px] shrink-0 h-[88px]"
               />
             </div>
 
             {type?.allowsAttachment && (
               <div className="flex flex-row gap-2 justify-between items-start">
-                <span className="text-xs font-bold pt-1">
+                <span className="text-sm font-bold pt-1">
                   {t('common.attachment')}{preview.data?.attachmentRequired ? ' *' : ''}
                 </span>
-                <div className="w-[170px]">
+                <div className="w-[60%] max-w-[220px] shrink-0">
                   <input
                     ref={fileInput}
                     type="file"
                     accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                    className="text-xs w-full file:mr-2 file:rounded file:border-0 file:bg-[#EAEAEA] file:px-2 file:py-1 file:text-xs"
+                    className="text-sm w-full file:mr-2 file:rounded file:border-0 file:bg-[#EAEAEA] file:px-2 file:py-1 file:text-sm"
                   />
-                  <div className="text-[10px] text-[#919191] mt-1">
+                  <div className="text-xs text-[#919191] mt-1">
                     {t('req.fileHint')}
                     {type.attachmentRequiredOver !== null &&
                       ` · ${t('req.requiredAbove', { days: formatDays(type.attachmentRequiredOver) })}`}
@@ -334,12 +334,12 @@ const RequestForm = () => {
       {activeTab === 'Leave' && (
         <div className="bottom-wrapper flex flex-col gap-3 pt-5">
           {preview.isError && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-xs">
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-sm">
               {apiErrorMessage(preview.error)}
             </div>
           )}
           {preview.data && (
-            <div className="bg-black text-white rounded-[8px] py-2 px-4 text-[12px]">
+            <div className="bg-black text-white rounded-[8px] py-2 px-4 text-sm">
               <div className="flex justify-between">
                 <span>{t('req.leave')}</span>
                 <span className={`font-bold ${enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
@@ -372,18 +372,18 @@ const RequestForm = () => {
             </div>
           )}
           {(needsReason || needsFile) && preview.data && (
-            <div className="text-[11px] text-[#B3261E]">
+            <div className="text-sm text-[#B3261E]">
               {needsReason ? `${t('req.needReason')} ` : ''}
               {needsFile ? t('req.needFile') : ''}
             </div>
           )}
           {submit.isError && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-xs">
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-[8px] px-3 py-2 text-sm">
               {apiErrorMessage(submit.error)}
             </div>
           )}
           {success && (
-            <div className="bg-green-50 border border-green-200 text-green-800 rounded-[8px] px-3 py-2 text-xs">
+            <div className="bg-green-50 border border-green-200 text-green-800 rounded-[8px] px-3 py-2 text-sm">
               {success}{' '}
               <Link to="/my-requests" className="underline font-semibold">
                 {t('req.viewRequests')}
