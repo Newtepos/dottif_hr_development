@@ -128,6 +128,40 @@ describe('Shift Change requests and credits (e2e)', () => {
     await newhire.post(`/api/leave-requests/${res.body.request.id}/cancel`).send({}).expect(200);
   });
 
+  it('takes Shift Change Leave by the hour on a single day', async () => {
+    const day = '2027-06-10';
+    const preview = await newhire
+      .post('/api/leave-requests/preview')
+      .send({ leaveTypeId: shiftLeaveType, startDate: day, endDate: day, startPortion: 'HOURS', hours: 2 })
+      .expect(200);
+    expect(preview.body).toMatchObject({ totalDays: 0, hours: 2 });
+    expect(preview.body.credits).toMatchObject({ hoursNeeded: 2, availableHours: 7, enough: true });
+
+    // Rejected: no hours, a full day or more, more than one day, other leave types
+    await leave(newhire, { startDate: day, endDate: day, startPortion: 'HOURS' }).expect(400);
+    await leave(newhire, { startDate: day, endDate: day, startPortion: 'HOURS', hours: 8 }).expect(400);
+    await leave(newhire, { startDate: day, endDate: day, startPortion: 'HOURS', hours: 1.25 }).expect(400);
+    await leave(newhire, { startDate: day, endDate: '2027-06-11', startPortion: 'HOURS', hours: 2 }).expect(400);
+    const types = await newhire.get('/api/leave-types').expect(200);
+    const annual = types.body.leaveTypes.find((t: { code: string }) => t.code === 'ANNUAL').id;
+    await leave(newhire, { leaveTypeId: annual, startDate: day, endDate: day, startPortion: 'HOURS', hours: 2 }).expect(400);
+
+    const res = await leave(newhire, { startDate: day, endDate: day, startPortion: 'HOURS', hours: 2 }).expect(201);
+    expect(res.body.request).toMatchObject({ startPortion: 'HOURS', endPortion: 'HOURS', totalDays: 0, hours: 2 });
+    expect(res.body.request.creditUsages.reduce((sum: number, u: { hours: number }) => sum + u.hours, 0)).toBe(2);
+    expect((await credits(newhire)).availableHours).toBe(5);
+
+    // The rest of the day can still be taken, but not more than one working day in total.
+    await leave(newhire, { startDate: day, endDate: day }).expect(400); // full day
+    await leave(newhire, { startDate: day, endDate: day, startPortion: 'HOURS', hours: 7 }).expect(400); // 2 + 7 > 8
+    const more = await leave(newhire, { startDate: day, endDate: day, startPortion: 'HOURS', hours: 1 }).expect(201);
+
+    for (const id of [res.body.request.id, more.body.request.id]) {
+      await newhire.post(`/api/leave-requests/${id}/cancel`).send({}).expect(200);
+    }
+    expect((await credits(newhire)).availableHours).toBe(7);
+  });
+
   it('expires credits; a credit that expires while reserved stays Expired when released', async () => {
     const { credits: list } = await credits(newhire);
     const three = list.find((c: Credit) => c.hours === 3);

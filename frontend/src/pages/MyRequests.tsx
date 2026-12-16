@@ -14,7 +14,7 @@ import { leaveApi } from '@/api/leave';
 import { shiftApi } from '@/api/shift';
 import type { LeaveRequest, RequestStatus } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDateTime, formatDay, formatDays, formatHours, formatRange } from '@/utils/format';
+import { formatDateTime, formatDay, formatDays, formatHours, formatLeaveAmount, formatRange } from '@/utils/format';
 
 const TABS = { leave: 'Leave', shift: 'Shift Change claims', credits: 'Credits' } as const;
 type TabKey = keyof typeof TABS;
@@ -40,7 +40,7 @@ const RequestRow = ({ request, onCancel }: { request: LeaveRequest; onCancel: (r
           <div className="font-medium text-[#2F2F2F]">{r.leaveType.name}</div>
           <div className="text-xs text-[#59554D]">{formatRange(r.startDate, r.endDate, r.startPortion, r.endPortion)}</div>
         </div>
-        <div className="text-sm text-[#2F2F2F] w-20">{formatDays(r.totalDays)}</div>
+        <div className="text-sm text-[#2F2F2F] w-20">{formatLeaveAmount(r)}</div>
         <div className="w-24"><StatusBadge status={r.status} /></div>
         {open ? <ChevronUp className="w-4 h-4 text-[#919191]" /> : <ChevronDown className="w-4 h-4 text-[#919191]" />}
       </button>

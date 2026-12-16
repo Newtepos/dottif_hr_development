@@ -4,18 +4,19 @@ import { CalendarPlus, ClipboardCheck, Clock } from 'lucide-react';
 import { useStore } from '@/store';
 import { ROLE_LABELS } from '@/types/auth';
 import BalanceSummary from '@/components/BalanceSummary';
+import LeaveCalendar from '@/components/LeaveCalendar';
 import StatusBadge from '@/components/StatusBadge';
 import { dashboardApi } from '@/api/dashboard';
 import type { LeaveRequest } from '@/types/leave';
 import type { ShiftChangeRequest } from '@/types/shift';
-import { formatDay, formatDays, formatHours, formatRange } from '@/utils/format';
+import { formatDay, formatHours, formatLeaveAmount, formatRange } from '@/utils/format';
 
 type Row = { key: string; title: string; when: string; status: LeaveRequest['status']; note?: string | null };
 
 const leaveRow = (r: LeaveRequest): Row => ({
   key: `l${r.id}`,
   title: r.leaveType.name,
-  when: `${formatRange(r.startDate, r.endDate, r.startPortion, r.endPortion)} · ${formatDays(r.totalDays)}`,
+  when: `${formatRange(r.startDate, r.endDate, r.startPortion, r.endPortion)} · ${formatLeaveAmount(r)}`,
   status: r.status,
   note: r.reviewNote ?? r.cancelReason,
 });
@@ -108,6 +109,10 @@ const Main = () => {
               </div>
             </div>
           )}
+
+          <div className="mt-4">
+            <LeaveCalendar />
+          </div>
 
           {data.team && (
             <div className="mt-4 grid gap-4 md:grid-cols-2">

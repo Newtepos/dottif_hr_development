@@ -5,10 +5,11 @@
  * Business rules (defaults until the company confirms, see the plan doc):
  * - Saturdays, Sundays and public holidays (Holiday table) are not counted.
  * - Half days are a morning or an afternoon.
+ * - HOURS (Shift Change Leave only) is part of a single day, counted in hours by the caller, so 0 days here.
  * - Leave year = calendar year; a request across 1 January is split by year.
  */
 
-export type DayPortion = 'FULL_DAY' | 'MORNING' | 'AFTERNOON';
+export type DayPortion = 'FULL_DAY' | 'MORNING' | 'AFTERNOON' | 'HOURS';
 
 const DAY_MS = 86_400_000;
 
@@ -23,7 +24,7 @@ export const isWeekend = (d: Date): boolean => d.getUTCDay() === 0 || d.getUTCDa
 export interface DayCountInput {
   startDate: string;
   endDate: string;
-  /** Single day: FULL_DAY, MORNING or AFTERNOON. Range: FULL_DAY or AFTERNOON (start in the afternoon). */
+  /** Single day: FULL_DAY, MORNING, AFTERNOON or HOURS. Range: FULL_DAY or AFTERNOON (start in the afternoon). */
   startPortion: DayPortion;
   /** Range only: FULL_DAY or MORNING (finish at noon). Ignored for a single day. */
   endPortion: DayPortion;
@@ -55,6 +56,9 @@ export function countLeaveDays(input: DayCountInput): DayCountResult {
 
   const singleDay = start.getTime() === end.getTime();
   if (!singleDay) {
+    if (input.startPortion === 'HOURS' || input.endPortion === 'HOURS') {
+      throw new LeaveDateError('Leave by the hour is for a single day only');
+    }
     if (input.startPortion === 'MORNING') {
       throw new LeaveDateError('A multi-day request can start with a full day or in the afternoon only');
     }
@@ -73,7 +77,7 @@ export function countLeaveDays(input: DayCountInput): DayCountResult {
     if (!isWorkingDay(d)) continue;
     let amount = 1;
     if (singleDay) {
-      amount = input.startPortion === 'FULL_DAY' ? 1 : 0.5;
+      amount = input.startPortion === 'FULL_DAY' ? 1 : input.startPortion === 'HOURS' ? 0 : 0.5;
     } else if (t === start.getTime() && input.startPortion === 'AFTERNOON') {
       amount = 0.5;
     } else if (t === end.getTime() && input.endPortion === 'MORNING') {

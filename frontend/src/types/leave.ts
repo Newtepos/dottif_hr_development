@@ -1,4 +1,5 @@
-export type DayPortion = 'FULL_DAY' | 'MORNING' | 'AFTERNOON';
+/** HOURS: Shift Change Leave only, part of a single day (see LeaveRequest.hours). */
+export type DayPortion = 'FULL_DAY' | 'MORNING' | 'AFTERNOON' | 'HOURS';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export type LeaveCategory = 'ANNUAL' | 'BUSINESS' | 'MEDICAL' | 'SHIFT_CHANGE';
 
@@ -34,6 +35,8 @@ export type LeaveRequest = {
   startPortion: DayPortion;
   endPortion: DayPortion;
   totalDays: number;
+  /** Hourly Shift Change Leave: hours requested (totalDays is then 0). Null otherwise. */
+  hours: number | null;
   reason: string | null;
   reviewedAt: string | null;
   reviewNote: string | null;
@@ -53,6 +56,8 @@ export type LeaveRequest = {
 
 export type LeavePreview = {
   totalDays: number;
+  /** Hourly Shift Change Leave: hours requested. Null otherwise. */
+  hours: number | null;
   days: { date: string; amount: number }[];
   years: { year: number; days: number; available: number; enough: boolean }[];
   attachmentRequired: boolean;

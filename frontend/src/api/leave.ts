@@ -7,6 +7,8 @@ export type LeaveRequestFields = {
   endDate: string;
   startPortion: DayPortion;
   endPortion: DayPortion;
+  /** Day type HOURS (Shift Change Leave only): hours of leave, in 0.5 steps. */
+  hours?: number;
   reason?: string;
   /** Shift Change Leave: credits to use, comma separated. Empty = soonest-expiring first. */
   creditIds?: string;

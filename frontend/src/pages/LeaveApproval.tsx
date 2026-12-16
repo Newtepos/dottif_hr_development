@@ -12,7 +12,7 @@ import { leaveApi } from '@/api/leave';
 import type { LeaveRequest, RequestStatus } from '@/types/leave';
 import type { ShiftChangeRequest } from '@/types/shift';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDateTime, formatDay, formatDays, formatHours, formatRange } from '@/utils/format';
+import { formatDateTime, formatDay, formatHours, formatLeaveAmount, formatRange } from '@/utils/format';
 
 type Item = { kind: 'leave'; r: LeaveRequest } | { kind: 'shift'; r: ShiftChangeRequest };
 const keyOf = (i: Item) => `${i.kind}-${i.r.id}`;
@@ -20,7 +20,7 @@ const nameOf = (i: Item) => `${i.r.user.firstName} ${i.r.user.lastName}`;
 const titleOf = (i: Item) => (i.kind === 'leave' ? i.r.leaveType.name : 'Shift Change claim');
 const whenOf = (i: Item) =>
   i.kind === 'leave'
-    ? `${formatRange(i.r.startDate, i.r.endDate, i.r.startPortion, i.r.endPortion)} · ${formatDays(i.r.totalDays)}`
+    ? `${formatRange(i.r.startDate, i.r.endDate, i.r.startPortion, i.r.endPortion)} · ${formatLeaveAmount(i.r)}`
     : `${formatHours(i.r.hours)} on ${formatDay(i.r.workDate)}`;
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (

@@ -10,10 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { leaveApi, type LeaveRequestFields } from '@/api/leave';
 import type { DayPortion } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDay, formatDays, formatHours, toIsoDay } from '@/utils/format';
+import { formatDay, formatDays, formatHours, formatLeaveAmount, toIsoDay } from '@/utils/format';
 
 type TabMenu = 'Leave' | 'Shift Change';
 const tabMenu: TabMenu[] = ['Leave', 'Shift Change'];
@@ -51,6 +52,7 @@ const RequestForm = () => {
   const [range, setRange] = useState<DateRange | undefined>();
   const [startPortion, setStartPortion] = useState<DayPortion>('FULL_DAY');
   const [endPortion, setEndPortion] = useState<DayPortion>('FULL_DAY');
+  const [hours, setHours] = useState('');
   const [reason, setReason] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [success, setSuccess] = useState('');
@@ -74,14 +76,22 @@ const RequestForm = () => {
   const endDate = range?.to ? toIsoDay(range.to) : startDate;
   const singleDay = !!startDate && startDate === endDate;
 
+  // Day type "Hours" is for single-day Shift Change Leave only; anywhere else it falls back to a full day.
+  const hoursPerDay = credits?.hoursPerDay ?? 8;
+  const hourly = isShift && singleDay && startPortion === 'HOURS';
+  const portion: DayPortion = startPortion === 'HOURS' && !hourly ? 'FULL_DAY' : startPortion;
+  const hoursValue = Number(hours);
+  const hoursValid = hours !== '' && hoursValue > 0 && Number.isInteger(hoursValue * 2) && hoursValue < hoursPerDay;
+
   const fields: LeaveRequestFields | null =
-    type && startDate
+    type && startDate && (!hourly || hoursValid)
       ? {
           leaveTypeId: type.id,
           startDate,
           endDate,
-          startPortion,
-          endPortion: singleDay ? startPortion : endPortion,
+          startPortion: portion,
+          endPortion: singleDay ? portion : endPortion,
+          hours: hourly ? hoursValue : undefined,
           reason: reason.trim() || undefined,
           creditIds: isShift && creditIds.length ? creditIds.join(',') : undefined,
         }
@@ -98,12 +108,13 @@ const RequestForm = () => {
   const submit = useMutation({
     mutationFn: () => leaveApi.create(fields!, file),
     onSuccess: (req) => {
-      setSuccess(`${req.leaveType.name} request for ${formatDays(req.totalDays)} sent to your supervisor.`);
+      setSuccess(`${req.leaveType.name} request for ${formatLeaveAmount(req)} sent to your supervisor.`);
       setRange(undefined);
       setReason('');
       setFile(null);
       setStartPortion('FULL_DAY');
       setEndPortion('FULL_DAY');
+      setHours('');
       setCreditIds([]);
       if (fileInput.current) fileInput.current.value = '';
       queryClient.invalidateQueries({ queryKey: ['my-balances'] });
@@ -180,21 +191,48 @@ const RequestForm = () => {
 
             {startDate &&
               (singleDay ? (
-                <PortionChoice
-                  label="Day Type"
-                  value={startPortion}
-                  onChange={changePortion}
-                  options={[
-                    { value: 'FULL_DAY', label: 'Full day' },
-                    { value: 'MORNING', label: 'Morning (half day)' },
-                    { value: 'AFTERNOON', label: 'Afternoon (half day)' },
-                  ]}
-                />
+                <>
+                  <PortionChoice
+                    label="Day Type"
+                    value={portion}
+                    onChange={changePortion}
+                    options={[
+                      { value: 'FULL_DAY', label: 'Full day' },
+                      { value: 'MORNING', label: 'Morning (half day)' },
+                      { value: 'AFTERNOON', label: 'Afternoon (half day)' },
+                      ...(isShift ? [{ value: 'HOURS' as DayPortion, label: 'Hours' }] : []),
+                    ]}
+                  />
+                  {hourly && (
+                    <div className="flex flex-row gap-2 justify-between items-start">
+                      <span className="text-xs font-bold pt-2">Hours</span>
+                      <div className="w-[170px]">
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min={0.5}
+                          max={hoursPerDay - 0.5}
+                          step={0.5}
+                          placeholder="e.g. 2"
+                          value={hours}
+                          onChange={(e) => {
+                            setHours(e.target.value);
+                            setSuccess('');
+                          }}
+                          className="!text-xs bg-white"
+                        />
+                        <div className={`text-[10px] mt-1 ${hours !== '' && !hoursValid ? 'text-[#B3261E]' : 'text-[#919191]'}`}>
+                          0.5 to {hoursPerDay - 0.5} hours, in steps of 0.5
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : (
                 <>
                   <PortionChoice
                     label="First Day"
-                    value={startPortion === 'MORNING' ? 'FULL_DAY' : startPortion}
+                    value={portion === 'MORNING' ? 'FULL_DAY' : portion}
                     onChange={changePortion}
                     options={[
                       { value: 'FULL_DAY', label: 'Full day' },
@@ -302,7 +340,7 @@ const RequestForm = () => {
               <div className="flex justify-between">
                 <span>Leave:</span>
                 <span className={`font-bold ${enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
-                  {formatDays(preview.data.totalDays)}
+                  {formatLeaveAmount(preview.data)}
                 </span>
               </div>
               {preview.data.credits && (

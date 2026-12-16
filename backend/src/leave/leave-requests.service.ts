@@ -26,6 +26,7 @@ export const leaveRequestSelect = {
   startPortion: true,
   endPortion: true,
   totalDays: true,
+  hours: true,
   reason: true,
   reviewedAt: true,
   reviewNote: true,
@@ -54,6 +55,7 @@ export const toLeaveView = (r: LeaveRequestRow) => ({
   startDate: formatDate(r.startDate),
   endDate: formatDate(r.endDate),
   totalDays: Number(r.totalDays),
+  hours: r.hours === null ? null : Number(r.hours),
   yearSplits: r.yearSplits.map((s) => ({ year: s.year, days: Number(s.days) })),
   creditUsages: r.creditUsages.map((u) => ({
     creditId: u.credit.id,
@@ -98,14 +100,15 @@ export class LeaveRequestsService {
 
   /** Day count and balance check without saving: drives the live summary in the request form. */
   async preview(user: AuthUser, input: LeaveRequestInput) {
-    const { type, count } = await this.validate(user, input, false);
+    const { type, count, hours, creditHours } = await this.validate(user, input, false);
     if (type.category === LeaveCategory.SHIFT_CHANGE) {
-      const hoursNeeded = count.totalDays * this.credits.hoursPerDay;
+      const hoursNeeded = creditHours;
       const usable = await this.credits.usable(user.id);
       const selected = input.creditIds ? usable.filter((c) => input.creditIds!.includes(c.id)) : usable;
       const availableHours = selected.reduce((s, c) => s + c.availableHours, 0);
       return {
         totalDays: count.totalDays,
+        hours,
         days: count.days,
         years: [],
         attachmentRequired: false,
@@ -123,6 +126,7 @@ export class LeaveRequestsService {
     );
     return {
       totalDays: count.totalDays,
+      hours: null,
       days: count.days,
       years: balances,
       attachmentRequired: this.attachmentRequired(type, count.totalDays),
@@ -130,7 +134,7 @@ export class LeaveRequestsService {
   }
 
   async create(user: AuthUser, input: LeaveRequestInput, file?: UploadedFile) {
-    const { type, count } = await this.validate(user, input, true);
+    const { type, count, hours, creditHours } = await this.validate(user, input, true);
 
     if (this.attachmentRequired(type, count.totalDays) && !file) {
       throw new BadRequestException(
@@ -161,6 +165,7 @@ export class LeaveRequestsService {
             startPortion: input.startPortion,
             endPortion: input.startDate === input.endDate ? input.startPortion : input.endPortion,
             totalDays: count.totalDays,
+            hours,
             reason: input.reason ?? null,
           },
         });
@@ -168,7 +173,7 @@ export class LeaveRequestsService {
         if (type.category === LeaveCategory.SHIFT_CHANGE) {
           await this.credits.reserveForLeave(tx, {
             userId: user.id,
-            hours: count.totalDays * this.credits.hoursPerDay,
+            hours: creditHours,
             leaveRequestId: request.id,
             actorId: user.id,
             creditIds: input.creditIds,
@@ -222,7 +227,13 @@ export class LeaveRequestsService {
             action: 'LEAVE_REQUEST_SUBMITTED',
             entityType: 'LeaveRequest',
             entityId: request.id,
-            details: { leaveType: type.code, startDate: input.startDate, endDate: input.endDate, totalDays: count.totalDays },
+            details: {
+              leaveType: type.code,
+              startDate: input.startDate,
+              endDate: input.endDate,
+              totalDays: count.totalDays,
+              ...(hours !== null && { hours }),
+            },
           },
           tx,
         );
@@ -461,6 +472,21 @@ export class LeaveRequestsService {
       throw new BadRequestException(`A reason is required for ${type.name}`);
     }
 
+    // Day type HOURS: part of a single day, Shift Change Leave only, paid in credit hours.
+    const hoursPerDay = this.credits.hoursPerDay;
+    const hourly = input.startPortion === 'HOURS';
+    if (hourly) {
+      if (type.category !== LeaveCategory.SHIFT_CHANGE) {
+        throw new BadRequestException('Leave by the hour is only available for Shift Change Leave');
+      }
+      if (input.startDate !== input.endDate) throw new BadRequestException('Leave by the hour is for a single day only');
+      if (input.hours === undefined) throw new BadRequestException('Enter how many hours of leave you need');
+      if (input.hours >= hoursPerDay) {
+        throw new BadRequestException(`For ${hoursPerDay} hours or more, choose Full day instead`);
+      }
+    }
+    const hours = hourly ? input.hours! : null;
+
     const profile = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { startDate: true } });
     if (input.startDate < formatDate(profile.startDate)) {
       throw new BadRequestException('Leave cannot start before your employment start date');
@@ -481,18 +507,23 @@ export class LeaveRequestsService {
       throw err;
     }
 
-    await this.assertNoOverlap(user.id, input);
+    await this.assertNoOverlap(user.id, input, hours);
 
     // Requests far in the past are almost always typos.
     const today = todayIn(this.config.get('APP_TIMEZONE', { infer: true }));
     if (Number(input.startDate.slice(0, 4)) < Number(today.slice(0, 4)) - 1) {
       throw new BadRequestException('The start date is too far in the past');
     }
-    return { type, count };
+    const creditHours = hours ?? count.totalDays * hoursPerDay;
+    return { type, count, hours, creditHours };
   }
 
-  /** No two pending/approved requests may cover the same half day. */
-  private async assertNoOverlap(userId: number, input: LeaveRequestInput) {
+  /**
+   * No two pending/approved requests may cover the same part of a day. Single-day partial requests
+   * (morning, afternoon, hours) can share a date: two different halves, or hours that together with the
+   * rest of that day's requests fit in one working day (SHIFT_HOURS_PER_DAY).
+   */
+  private async assertNoOverlap(userId: number, input: LeaveRequestInput, hours: number | null) {
     const existing = await this.prisma.leaveRequest.findMany({
       where: {
         userId,
@@ -500,22 +531,32 @@ export class LeaveRequestsService {
         startDate: { lte: parseDate(input.endDate) },
         endDate: { gte: parseDate(input.startDate) },
       },
-      select: { startDate: true, endDate: true, startPortion: true },
+      select: { startDate: true, endDate: true, startPortion: true, hours: true },
     });
+    if (existing.length === 0) return;
+
+    const hoursPerDay = this.credits.hoursPerDay;
+    const shareOf = (portion: string, h: number | null) =>
+      portion === 'HOURS' ? (h ?? 0) : portion === 'FULL_DAY' ? hoursPerDay : hoursPerDay / 2;
     const single = input.startDate === input.endDate;
+    const partial = single && input.startPortion !== 'FULL_DAY';
+    let usedHours = 0;
     for (const e of existing) {
       const eSingle = e.startDate.getTime() === e.endDate.getTime();
-      const complementaryHalves =
-        single &&
-        eSingle &&
-        formatDate(e.startDate) === input.startDate &&
-        ((e.startPortion === 'MORNING' && input.startPortion === 'AFTERNOON') ||
-          (e.startPortion === 'AFTERNOON' && input.startPortion === 'MORNING'));
-      if (!complementaryHalves) {
+      const samePartialDay = partial && eSingle && formatDate(e.startDate) === input.startDate && e.startPortion !== 'FULL_DAY';
+      const sameHalf = e.startPortion === input.startPortion && input.startPortion !== 'HOURS';
+      if (!samePartialDay || sameHalf) {
         throw new BadRequestException(
           `You already have a request covering ${formatDate(e.startDate)}${eSingle ? '' : ` to ${formatDate(e.endDate)}`}`,
         );
       }
+      usedHours += shareOf(e.startPortion, e.hours === null ? null : Number(e.hours));
+    }
+    if (usedHours + shareOf(input.startPortion, hours) > hoursPerDay) {
+      const left = Math.max(0, hoursPerDay - usedHours);
+      throw new BadRequestException(
+        `You already have ${usedHours} hours of leave on ${input.startDate}; only ${left} hours of that day are left`,
+      );
     }
   }
 }

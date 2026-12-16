@@ -19,7 +19,7 @@ export const toIsoDay = (d: Date) =>
 
 export const formatDays = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
-const PORTION: Record<DayPortion, string> = { FULL_DAY: '', MORNING: 'morning', AFTERNOON: 'afternoon' };
+const PORTION: Record<DayPortion, string> = { FULL_DAY: '', MORNING: 'morning', AFTERNOON: 'afternoon', HOURS: '' };
 
 /** '1 Mar 2027 (afternoon) – 3 Mar 2027 (morning)' */
 export const formatRange = (start: string, end: string, startPortion: DayPortion, endPortion: DayPortion) => {
@@ -44,6 +44,10 @@ export const STATUS_LABEL: Record<RequestStatus, string> = {
 };
 
 export const formatHours = (h: number) => `${h} ${h === 1 ? 'hour' : 'hours'}`;
+
+/** A leave request's length: hours for hourly Shift Change Leave, otherwise days. */
+export const formatLeaveAmount = (r: { totalDays: number; hours: number | null }) =>
+  r.hours !== null ? formatHours(r.hours) : formatDays(r.totalDays);
 
 export const CREDIT_STYLE: Record<CreditStatus, string> = {
   PENDING: 'bg-amber-100 text-amber-800',

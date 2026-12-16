@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const portion = z.enum(['FULL_DAY', 'MORNING', 'AFTERNOON']);
+const portion = z.enum(['FULL_DAY', 'MORNING', 'AFTERNOON', 'HOURS']);
 const isoDate = z.iso.date('Use the format YYYY-MM-DD');
 
 /** Multipart form fields arrive as strings, hence the coercion. */
@@ -10,6 +10,12 @@ export const leaveRequestSchema = z.object({
   endDate: isoDate,
   startPortion: portion.default('FULL_DAY'),
   endPortion: portion.default('FULL_DAY'),
+  /** Day type HOURS (Shift Change Leave only): hours of leave on that single day, in 0.5 steps. */
+  hours: z
+    .union([z.literal(''), z.coerce.number()])
+    .optional()
+    .transform((v) => (v === '' ? undefined : v))
+    .refine((v) => v === undefined || (v > 0 && Number.isInteger(v * 2)), 'Use hours in steps of 0.5, more than zero'),
   reason: z
     .string()
     .trim()

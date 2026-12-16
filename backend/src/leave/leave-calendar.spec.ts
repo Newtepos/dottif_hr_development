@@ -11,6 +11,12 @@ describe('countLeaveDays', () => {
     expect(count('2026-12-07', '2026-12-07', 'AFTERNOON').totalDays).toBe(0.5);
   });
 
+  it('counts an hourly request as 0 days and allows it on a single day only', () => {
+    expect(count('2026-12-07', '2026-12-07', 'HOURS', 'HOURS').totalDays).toBe(0);
+    expect(() => count('2026-12-07', '2026-12-08', 'HOURS', 'FULL_DAY')).toThrow(LeaveDateError);
+    expect(() => count('2026-12-07', '2026-12-08', 'FULL_DAY', 'HOURS')).toThrow(LeaveDateError);
+  });
+
   it('skips weekends inside a range', () => {
     // Fri 4 Dec to Tue 8 Dec 2026 = Fri, Mon, Tue
     expect(count('2026-12-04', '2026-12-08').totalDays).toBe(3);

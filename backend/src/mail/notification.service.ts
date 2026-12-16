@@ -16,7 +16,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const fmtDay = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-const PORTION: Record<string, string> = { MORNING: ' (morning)', AFTERNOON: ' (afternoon)', FULL_DAY: '' };
+const PORTION: Record<string, string> = { MORNING: ' (morning)', AFTERNOON: ' (afternoon)', FULL_DAY: '', HOURS: '' };
 
 const STATUS_TEXT: Record<RequestEvent, string> = {
   SUBMITTED: 'Waiting for your review',
@@ -51,11 +51,13 @@ export class NotificationService {
         ? `${fmtDay(r.startDate)}${PORTION[r.startPortion]}`
         : `${fmtDay(r.startDate)}${PORTION[r.startPortion]} to ${fmtDay(r.endDate)}${PORTION[r.endPortion]}`;
       const days = Number(r.totalDays);
+      const hours = r.hours === null ? null : Number(r.hours);
+      const amount = hours !== null ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : `${days} ${days === 1 ? 'day' : 'days'}`;
       this.dispatch(event, r.user, r.user.supervisor, {
         kind: r.leaveType.name,
         rows: [
           ['Request type', r.leaveType.name],
-          ['Dates', `${dates} · ${days} ${days === 1 ? 'day' : 'days'}`],
+          ['Dates', `${dates} · ${amount}`],
           ...(r.reason ? [['Employee reason', r.reason] as [string, string]] : []),
         ],
         reason: event === 'REJECTED' ? r.reviewNote : event.startsWith('CANCELLED') ? r.cancelReason : null,
