@@ -2,7 +2,12 @@ import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { Public } from '../auth/decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-/** GET /api/health: used by the hosting platform to check the app and database are up. */
+/**
+ * GET /api/health: checks the app and the database (use it by hand, or after a deploy).
+ * GET /api/health/live: checks only that the app answers, without touching the database.
+ * Fly's frequent health check and uptime monitors use /live, so they don't keep a
+ * scale-to-zero database (Neon free plan) awake around the clock.
+ */
 @Public()
 @Controller('health')
 export class HealthController {
@@ -19,5 +24,10 @@ export class HealthController {
       });
     }
     return { status: 'ok', database: 'up' };
+  }
+
+  @Get('live')
+  live() {
+    return { status: 'ok' };
   }
 }

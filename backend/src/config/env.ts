@@ -19,11 +19,23 @@ export const envSchema = z.object({
   /** Shift Change: months a credit stays valid after the supervisor approves it. */
   SHIFT_CREDIT_VALID_MONTHS: z.coerce.number().int().positive().default(1),
 
-  /** Email: "smtp" talks to Mailpit locally, "resend" sends real email. */
-  MAIL_DRIVER: z.enum(['smtp', 'resend']).default('smtp'),
+  /**
+   * Email: "smtp" talks to Mailpit locally or to a real server such as Gmail, "resend" uses the
+   * Resend API, "none" turns email off. In production, smtp without SMTP_USER/SMTP_PASS also
+   * means "off": the app runs normally and logs each email it skipped.
+   */
+  MAIL_DRIVER: z.enum(['smtp', 'resend', 'none']).default('smtp'),
   MAIL_FROM: z.string().default('Dottif Leave <leave@localhost>'),
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().default(1025),
+  /** SMTP login, e.g. a Gmail address and its 16-letter app password. Leave unset for Mailpit. */
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  /** true = TLS from the start (port 465, Gmail). false = plain or STARTTLS (Mailpit 1025, port 587). */
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   RESEND_API_KEY: z.string().optional(),
 
   /** Attachments: "local" writes to UPLOAD_DIR, "s3" uses any S3-compatible bucket (Cloudflare R2, AWS S3). */

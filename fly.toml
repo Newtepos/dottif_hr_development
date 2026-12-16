@@ -1,0 +1,44 @@
+# Fly.io: one always-on machine in Singapore running the Dockerfile (API at /api, React app at /).
+# Secrets (DATABASE_URL, JWT_SECRET, APP_URL, S3_*, later SMTP_*) are set with `fly secrets set`,
+# never in this file. Step by step: docs/DEPLOY.md.
+#
+# If `fly launch` gives the app another name, it updates `app` below. Keep that change.
+app = "dottif-leave"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+# Fixed, non-secret settings. The container starts with `prisma migrate deploy`, then the server.
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  APP_TIMEZONE = "Asia/Bangkok"
+  STORAGE_DRIVER = "s3"
+  S3_REGION = "auto"
+  # Gmail SMTP. Email stays off (logged, not sent) until SMTP_USER and SMTP_PASS are set as secrets.
+  MAIL_DRIVER = "smtp"
+  SMTP_HOST = "smtp.gmail.com"
+  SMTP_PORT = "465"
+  SMTP_SECURE = "true"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Always on: no cold starts, and the hourly yearly-reset job keeps running.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # Database-free check, so it doesn't keep Neon's free compute awake 24/7.
+  # Open /api/health yourself to check the database too.
+  [[http_service.checks]]
+    grace_period = "60s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/api/health/live"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
