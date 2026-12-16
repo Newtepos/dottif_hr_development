@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useStore } from '@/store';
 import type { Role } from '@/types/auth';
+import { useT } from '@/i18n';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -11,11 +12,12 @@ interface ProtectedRouteProps {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, roles }) => {
   const { status, user } = useStore();
   const location = useLocation();
+  const { t } = useT();
 
   if (status === 'loading') {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg">Loading...</div>
+        <div className="text-lg">{t('common.loading')}</div>
       </div>
     );
   }

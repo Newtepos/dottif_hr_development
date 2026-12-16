@@ -14,10 +14,12 @@ import { Input } from '@/components/ui/input';
 import { leaveApi, type LeaveRequestFields } from '@/api/leave';
 import type { DayPortion } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDay, formatDays, formatHours, formatLeaveAmount, toIsoDay } from '@/utils/format';
+import { formatDay, formatDays, formatHours, formatLeaveAmount, leaveTypeName, toIsoDay } from '@/utils/format';
+import { formatYear, useT } from '@/i18n';
 
 type TabMenu = 'Leave' | 'Shift Change';
 const tabMenu: TabMenu[] = ['Leave', 'Shift Change'];
+const TAB_LABEL = { Leave: 'req.tabLeave', 'Shift Change': 'req.tabShift' } as const;
 
 const PortionChoice = ({
   label,
@@ -46,6 +48,7 @@ const PortionChoice = ({
 );
 
 const RequestForm = () => {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabMenu>('Leave');
   const [leaveTypeId, setLeaveTypeId] = useState<string>('');
@@ -108,7 +111,7 @@ const RequestForm = () => {
   const submit = useMutation({
     mutationFn: () => leaveApi.create(fields!, file),
     onSuccess: (req) => {
-      setSuccess(`${req.leaveType.name} request for ${formatLeaveAmount(req)} sent to your supervisor.`);
+      setSuccess(t('req.sent', { type: leaveTypeName(req.leaveType), amount: formatLeaveAmount(req) }));
       setRange(undefined);
       setReason('');
       setFile(null);
@@ -136,9 +139,9 @@ const RequestForm = () => {
   return (
     <div className="request-form w-full max-w-[360px] min-h-[520px] px-6 py-4 rounded-[12px] shadow-md flex flex-col justify-between">
       <div className="top-wrapper">
-        <div className="request-form-title text-[#357a67] text-[22px] font-bold">Request Form</div>
+        <div className="request-form-title text-[#357a67] text-[22px] font-bold">{t('req.title')}</div>
         <div className="mt-2">
-          <TabSelector tab={activeTab} tabMenu={tabMenu} setActiveTab={setActiveTab} />
+          <TabSelector tab={activeTab} tabMenu={tabMenu} setActiveTab={setActiveTab} labelOf={(tab) => t(TAB_LABEL[tab])} />
         </div>
 
         {activeTab === 'Shift Change' ? null : (
@@ -151,7 +154,7 @@ const RequestForm = () => {
             }}
           >
             <div className="flex flex-row gap-2 justify-between items-center">
-              <span className="text-xs font-bold">Leave Type</span>
+              <span className="text-xs font-bold">{t('req.leaveType')}</span>
               <div className="w-[170px]">
                 <Select
                   value={leaveTypeId}
@@ -162,12 +165,12 @@ const RequestForm = () => {
                   }}
                 >
                   <SelectTrigger className="text-xs w-full bg-white">
-                    <SelectValue placeholder="Select leave type" />
+                    <SelectValue placeholder={t('req.selectType')} />
                   </SelectTrigger>
                   <SelectContent>
-                    {selectableTypes.map((t) => (
-                      <SelectItem key={t.id} value={String(t.id)} className="text-xs">
-                        {t.name}
+                    {selectableTypes.map((lt) => (
+                      <SelectItem key={lt.id} value={String(lt.id)} className="text-xs">
+                        {leaveTypeName(lt)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -176,7 +179,7 @@ const RequestForm = () => {
             </div>
 
             <div className="flex flex-row gap-2 justify-between items-center">
-              <span className="text-xs font-bold">Leave Date</span>
+              <span className="text-xs font-bold">{t('req.leaveDate')}</span>
               <div className="w-[170px]">
                 <SelectCalendar
                   value={range}
@@ -193,19 +196,19 @@ const RequestForm = () => {
               (singleDay ? (
                 <>
                   <PortionChoice
-                    label="Day Type"
+                    label={t('req.dayType')}
                     value={portion}
                     onChange={changePortion}
                     options={[
-                      { value: 'FULL_DAY', label: 'Full day' },
-                      { value: 'MORNING', label: 'Morning (half day)' },
-                      { value: 'AFTERNOON', label: 'Afternoon (half day)' },
-                      ...(isShift ? [{ value: 'HOURS' as DayPortion, label: 'Hours' }] : []),
+                      { value: 'FULL_DAY', label: t('req.fullDay') },
+                      { value: 'MORNING', label: t('req.morningHalf') },
+                      { value: 'AFTERNOON', label: t('req.afternoonHalf') },
+                      ...(isShift ? [{ value: 'HOURS' as DayPortion, label: t('req.hoursOption') }] : []),
                     ]}
                   />
                   {hourly && (
                     <div className="flex flex-row gap-2 justify-between items-start">
-                      <span className="text-xs font-bold pt-2">Hours</span>
+                      <span className="text-xs font-bold pt-2">{t('req.hoursLabel')}</span>
                       <div className="w-[170px]">
                         <Input
                           type="number"
@@ -213,7 +216,7 @@ const RequestForm = () => {
                           min={0.5}
                           max={hoursPerDay - 0.5}
                           step={0.5}
-                          placeholder="e.g. 2"
+                          placeholder={t('req.hoursPlaceholder')}
                           value={hours}
                           onChange={(e) => {
                             setHours(e.target.value);
@@ -222,7 +225,7 @@ const RequestForm = () => {
                           className="!text-xs bg-white"
                         />
                         <div className={`text-[10px] mt-1 ${hours !== '' && !hoursValid ? 'text-[#B3261E]' : 'text-[#919191]'}`}>
-                          0.5 to {hoursPerDay - 0.5} hours, in steps of 0.5
+                          {t('req.hoursRule', { max: hoursPerDay - 0.5 })}
                         </div>
                       </div>
                     </div>
@@ -231,21 +234,21 @@ const RequestForm = () => {
               ) : (
                 <>
                   <PortionChoice
-                    label="First Day"
+                    label={t('req.firstDay')}
                     value={portion === 'MORNING' ? 'FULL_DAY' : portion}
                     onChange={changePortion}
                     options={[
-                      { value: 'FULL_DAY', label: 'Full day' },
-                      { value: 'AFTERNOON', label: 'Afternoon only' },
+                      { value: 'FULL_DAY', label: t('req.fullDay') },
+                      { value: 'AFTERNOON', label: t('req.afternoonOnly') },
                     ]}
                   />
                   <PortionChoice
-                    label="Last Day"
+                    label={t('req.lastDay')}
                     value={endPortion === 'AFTERNOON' ? 'FULL_DAY' : endPortion}
                     onChange={setEndPortion}
                     options={[
-                      { value: 'FULL_DAY', label: 'Full day' },
-                      { value: 'MORNING', label: 'Morning only' },
+                      { value: 'FULL_DAY', label: t('req.fullDay') },
+                      { value: 'MORNING', label: t('req.morningOnly') },
                     ]}
                   />
                 </>
@@ -253,14 +256,14 @@ const RequestForm = () => {
 
             {isShift && (
               <div className="flex flex-row gap-2 justify-between items-start">
-                <span className="text-xs font-bold pt-1">Credits</span>
+                <span className="text-xs font-bold pt-1">{t('common.credits')}</span>
                 <div className="w-[170px] text-xs">
                   {usableCredits.length === 0 ? (
-                    <div className="text-[#B3261E] pt-1">No credits available. Claim extra hours in the Shift Change tab.</div>
+                    <div className="text-[#B3261E] pt-1">{t('req.noCredits')}</div>
                   ) : (
                     <>
                       <div className="text-[10px] text-[#919191] pb-1">
-                        Leave none ticked to use the soonest-expiring first. {credits?.hoursPerDay} h = 1 day.
+                        {t('req.creditsHint', { n: credits?.hoursPerDay ?? hoursPerDay })}
                       </div>
                       {usableCredits.map((c) => (
                         <label key={c.id} className="flex items-start gap-2 py-0.5 cursor-pointer">
@@ -276,7 +279,7 @@ const RequestForm = () => {
                             {formatHours(c.availableHours)}
                             <span className={c.expiringSoon ? 'text-[#B3261E]' : 'text-[#919191]'}>
                               {' '}
-                              · until {formatDay(c.validUntil)}
+                              · {t('req.until', { date: formatDay(c.validUntil) })}
                             </span>
                           </span>
                         </label>
@@ -289,10 +292,10 @@ const RequestForm = () => {
 
             <div className="flex flex-row gap-2 justify-between items-start">
               <span className="text-xs font-bold pt-1">
-                Reason{type?.requiresReason ? ' *' : ''}
+                {t('common.reason')}{type?.requiresReason ? ' *' : ''}
               </span>
               <Textarea
-                placeholder={type?.requiresReason ? 'Required' : 'Optional'}
+                placeholder={type?.requiresReason ? t('common.required') : t('common.optional')}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 rows={3}
@@ -304,7 +307,7 @@ const RequestForm = () => {
             {type?.allowsAttachment && (
               <div className="flex flex-row gap-2 justify-between items-start">
                 <span className="text-xs font-bold pt-1">
-                  Attachment{preview.data?.attachmentRequired ? ' *' : ''}
+                  {t('common.attachment')}{preview.data?.attachmentRequired ? ' *' : ''}
                 </span>
                 <div className="w-[170px]">
                   <input
@@ -315,9 +318,9 @@ const RequestForm = () => {
                     className="text-xs w-full file:mr-2 file:rounded file:border-0 file:bg-[#EAEAEA] file:px-2 file:py-1 file:text-xs"
                   />
                   <div className="text-[10px] text-[#919191] mt-1">
-                    PNG, JPEG or PDF, max 5 MB
+                    {t('req.fileHint')}
                     {type.attachmentRequiredOver !== null &&
-                      ` · required above ${formatDays(type.attachmentRequiredOver)}`}
+                      ` · ${t('req.requiredAbove', { days: formatDays(type.attachmentRequiredOver) })}`}
                   </div>
                 </div>
               </div>
@@ -338,7 +341,7 @@ const RequestForm = () => {
           {preview.data && (
             <div className="bg-black text-white rounded-[8px] py-2 px-4 text-[12px]">
               <div className="flex justify-between">
-                <span>Leave:</span>
+                <span>{t('req.leave')}</span>
                 <span className={`font-bold ${enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
                   {formatLeaveAmount(preview.data)}
                 </span>
@@ -346,11 +349,11 @@ const RequestForm = () => {
               {preview.data.credits && (
                 <>
                   <div className="flex justify-between pt-1">
-                    <span>Credits needed:</span>
+                    <span>{t('req.creditsNeeded')}</span>
                     <span className="font-bold">{formatHours(preview.data.credits.hoursNeeded)}</span>
                   </div>
                   <div className="flex justify-between pt-1">
-                    <span>Available{creditIds.length ? ' (ticked)' : ''}:</span>
+                    <span>{creditIds.length ? t('req.availableTicked') : t('req.available')}</span>
                     <span className={`font-bold ${enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
                       {formatHours(preview.data.credits.availableHours)}
                     </span>
@@ -359,10 +362,10 @@ const RequestForm = () => {
               )}
               {preview.data.years.map((y) => (
                 <div key={y.year} className="flex justify-between pt-1">
-                  <span>Available {preview.data.years.length > 1 ? y.year : ''}:</span>
+                  <span>{preview.data.years.length > 1 ? t('req.availableYear', { year: formatYear(y.year) }) : t('req.available')}</span>
                   <span className={`font-bold ${y.enough ? 'text-[#39F3BE]' : 'text-[#FF6B6B]'}`}>
                     {formatDays(y.available)}
-                    {preview.data.years.length > 1 ? ` (uses ${y.days})` : ''}
+                    {preview.data.years.length > 1 ? ` ${t('req.uses', { n: y.days })}` : ''}
                   </span>
                 </div>
               ))}
@@ -370,8 +373,8 @@ const RequestForm = () => {
           )}
           {(needsReason || needsFile) && preview.data && (
             <div className="text-[11px] text-[#B3261E]">
-              {needsReason ? 'Please add a reason. ' : ''}
-              {needsFile ? 'Please attach a supporting document.' : ''}
+              {needsReason ? `${t('req.needReason')} ` : ''}
+              {needsFile ? t('req.needFile') : ''}
             </div>
           )}
           {submit.isError && (
@@ -383,7 +386,7 @@ const RequestForm = () => {
             <div className="bg-green-50 border border-green-200 text-green-800 rounded-[8px] px-3 py-2 text-xs">
               {success}{' '}
               <Link to="/my-requests" className="underline font-semibold">
-                View my requests
+                {t('req.viewRequests')}
               </Link>
             </div>
           )}
@@ -393,7 +396,7 @@ const RequestForm = () => {
             disabled={!canSubmit}
             className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer disabled:bg-[#EAEAEA] disabled:text-[#999999] disabled:cursor-not-allowed"
           >
-            {submit.isPending ? 'Sending...' : 'Submit'}
+            {submit.isPending ? t('common.sending') : t('common.submit')}
           </button>
         </div>
       )}

@@ -9,9 +9,11 @@ import type { ShiftChangeRequest } from '@/types/shift';
 import type { RequestStatus } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
 import { formatDateTime, formatDay, formatHours } from '@/utils/format';
+import { useT } from '@/i18n';
 
 /** The employee's Shift Change claims (extra hours worked) and what became of them. */
 const ShiftClaimList = ({ status }: { status?: RequestStatus }) => {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const [cancelling, setCancelling] = useState<ShiftChangeRequest | null>(null);
   const { data: claims, isLoading, error } = useQuery({
@@ -30,29 +32,29 @@ const ShiftClaimList = ({ status }: { status?: RequestStatus }) => {
     <>
       {error && <div className="mt-4 bg-red-100 border border-red-300 text-red-700 px-3 py-2 rounded">{apiErrorMessage(error)}</div>}
       <div className="mt-3 bg-white rounded-xl border border-[#E5E0D6] divide-y divide-[#F0ECE4]">
-        {isLoading && <div className="px-4 py-8 text-center text-[#919191]">Loading...</div>}
-        {claims?.length === 0 && <div className="px-4 py-8 text-center text-[#919191]">No Shift Change claims yet.</div>}
+        {isLoading && <div className="px-4 py-8 text-center text-[#919191]">{t('common.loading')}</div>}
+        {claims?.length === 0 && <div className="px-4 py-8 text-center text-[#919191]">{t('shift.noClaims')}</div>}
         {claims?.map((c) => (
           <div key={c.id} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex-1 min-w-[200px]">
               <div className="font-medium text-[#2F2F2F]">
-                {formatHours(c.hours)} on {formatDay(c.workDate)}
+                {t('shift.hoursOn', { hours: formatHours(c.hours), date: formatDay(c.workDate) })}
               </div>
               <div className="text-xs text-[#59554D]">
-                Submitted {formatDateTime(c.createdAt)}
+                {t('shift.submittedAt', { date: formatDateTime(c.createdAt) })}
                 {c.details ? ` · ${c.details}` : ''}
               </div>
-              {c.reviewNote && <div className="text-xs text-[#B3261E] mt-0.5">Rejected: {c.reviewNote}</div>}
+              {c.reviewNote && <div className="text-xs text-[#B3261E] mt-0.5">{t('common.rejectedNote', { note: c.reviewNote })}</div>}
               {c.credit && (
                 <div className="text-xs text-[#59554D] mt-1 flex items-center gap-2">
-                  Credit <CreditBadge status={c.credit.status} /> valid until {formatDay(c.credit.validUntil)}
+                  {t('shift.credit')} <CreditBadge status={c.credit.status} /> {t('shift.validUntil', { date: formatDay(c.credit.validUntil) })}
                 </div>
               )}
             </div>
             <StatusBadge status={c.status} />
             {c.status === 'PENDING' && (
               <Button variant="outline" size="sm" onClick={() => setCancelling(c)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
             )}
           </div>
@@ -60,9 +62,13 @@ const ShiftClaimList = ({ status }: { status?: RequestStatus }) => {
       </div>
       <ConfirmDialog
         open={!!cancelling}
-        title="Cancel this claim?"
-        message={cancelling ? `${formatHours(cancelling.hours)} on ${formatDay(cancelling.workDate)} will be withdrawn.` : ''}
-        confirmLabel="Cancel claim"
+        title={t('shift.cancelTitle')}
+        message={
+          cancelling
+            ? t('shift.cancelMsg', { what: t('shift.hoursOn', { hours: formatHours(cancelling.hours), date: formatDay(cancelling.workDate) }) })
+            : ''
+        }
+        confirmLabel={t('shift.cancelClaim')}
         destructive
         busy={cancel.isPending}
         onConfirm={() => cancelling && cancel.mutate(cancelling.id)}

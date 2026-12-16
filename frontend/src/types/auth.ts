@@ -1,10 +1,11 @@
+import { t } from '@/i18n';
+
 export type Role = 'EMPLOYEE' | 'SUPERVISOR' | 'ADMIN';
 
-export const ROLE_LABELS: Record<Role, string> = {
-    EMPLOYEE: 'Employee',
-    SUPERVISOR: 'Supervisor',
-    ADMIN: 'Administrator',
-};
+export const ROLES: Role[] = ['EMPLOYEE', 'SUPERVISOR', 'ADMIN'];
+
+/** Role name in the chosen language. */
+export const roleLabel = (role: Role) => t(`role.${role}`);
 
 /** A user as the API returns it (never includes the password). */
 export type User = {

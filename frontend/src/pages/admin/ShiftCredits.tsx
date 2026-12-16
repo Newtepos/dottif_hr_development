@@ -7,8 +7,10 @@ import { shiftApi } from '@/api/shift';
 import type { EmployeeCredits, ShiftCredit } from '@/types/shift';
 import { apiErrorMessage } from '@/utils/auth';
 import { formatDateTime, formatDay, formatHours } from '@/utils/format';
+import { tOr, useT } from '@/i18n';
 
 const CreditHistory = ({ credit, onDone }: { credit: ShiftCredit; onDone: () => void }) => {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const { data: ledger = [] } = useQuery({
@@ -29,32 +31,32 @@ const CreditHistory = ({ credit, onDone }: { credit: ShiftCredit; onDone: () => 
   return (
     <div className="mt-4 border border-[#E5E0D6] rounded-lg p-4 bg-[#FBF9F5]">
       <div className="text-sm font-bold text-[#2F2F2F]">
-        History: {formatHours(credit.hours)} from {formatDay(credit.workDate)}
+        {t('sc.historyTitle', { what: t('credit.from', { hours: formatHours(credit.hours), date: formatDay(credit.workDate) }) })}
       </div>
       <div className="mt-2 divide-y divide-[#F0ECE4] text-sm">
-        {ledger.map((t) => (
-          <div key={t.id} className="py-1.5 flex justify-between gap-3">
+        {ledger.map((tx) => (
+          <div key={tx.id} className="py-1.5 flex justify-between gap-3">
             <div>
               <div className="font-medium">
-                {t.type}
-                {t.leaveRequestId ? ` · leave request #${t.leaveRequestId}` : ''}
+                {tOr(`txType.${tx.type}`, tx.type)}
+                {tx.leaveRequestId ? ` · ${t('ledger.leaveRequest', { id: tx.leaveRequestId })}` : ''}
               </div>
               <div className="text-xs text-[#919191]">
-                {formatDateTime(t.createdAt)}
-                {t.actor ? ` · ${t.actor.firstName} ${t.actor.lastName}` : ' · system'}
-                {t.note ? ` · ${t.note}` : ''}
+                {formatDateTime(tx.createdAt)}
+                {tx.actor ? ` · ${tx.actor.firstName} ${tx.actor.lastName}` : ` · ${t('common.system')}`}
+                {tx.note ? ` · ${tx.note}` : ''}
               </div>
             </div>
-            <div className={t.amount < 0 ? 'text-red-700' : t.amount > 0 ? 'text-green-700' : 'text-[#919191]'}>
-              {t.amount > 0 ? '+' : ''}
-              {t.amount} h
+            <div className={tx.amount < 0 ? 'text-red-700' : tx.amount > 0 ? 'text-green-700' : 'text-[#919191]'}>
+              {tx.amount > 0 ? '+' : ''}
+              {t('unit.h', { n: tx.amount })}
             </div>
           </div>
         ))}
       </div>
       {canCancel && (
         <div className="mt-4 grid gap-2">
-          <label className="text-xs font-bold">Cancel this credit (reason required, kept in the history)</label>
+          <label className="text-xs font-bold">{t('sc.cancelLabel')}</label>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className="bg-white text-sm" />
           {cancel.isError && <div className="text-sm text-red-700">{apiErrorMessage(cancel.error)}</div>}
           <div>
@@ -64,19 +66,20 @@ const CreditHistory = ({ credit, onDone }: { credit: ShiftCredit; onDone: () => 
               disabled={reason.trim().length < 3 || cancel.isPending}
               onClick={() => cancel.mutate()}
             >
-              Cancel credit
+              {t('sc.cancelCredit')}
             </Button>
           </div>
         </div>
       )}
       {credit.reservedHours > 0 && (
-        <div className="mt-3 text-xs text-[#59554D]">This credit is held by a pending leave request, so it can't be cancelled now.</div>
+        <div className="mt-3 text-xs text-[#59554D]">{t('sc.held')}</div>
       )}
     </div>
   );
 };
 
 const EmployeeDialog = ({ employee, onClose }: { employee: EmployeeCredits; onClose: () => void }) => {
+  const { t } = useT();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const { data: credits = [] } = useQuery({
     queryKey: ['user-credits', employee.id],
@@ -93,11 +96,11 @@ const EmployeeDialog = ({ employee, onClose }: { employee: EmployeeCredits; onCl
               {employee.firstName} {employee.lastName}
             </h2>
             <p className="text-sm text-[#59554D]">
-              {employee.availableHours} h available · {employee.reservedHours} h pending · {employee.usedHours} h used
+              {t('sc.summary', { available: employee.availableHours, pending: employee.reservedHours, used: employee.usedHours })}
             </p>
           </div>
           <Button variant="outline" onClick={onClose}>
-            Close
+            {t('common.close')}
           </Button>
         </div>
         <div className="mt-4">
@@ -105,7 +108,7 @@ const EmployeeDialog = ({ employee, onClose }: { employee: EmployeeCredits; onCl
             credits={credits}
             actions={(c) => (
               <Button variant="ghost" size="sm" onClick={() => setSelectedId(c.id === selectedId ? null : c.id)}>
-                {c.id === selectedId ? 'Hide' : 'History'}
+                {c.id === selectedId ? t('common.hide') : t('common.history')}
               </Button>
             )}
           />
@@ -117,15 +120,15 @@ const EmployeeDialog = ({ employee, onClose }: { employee: EmployeeCredits; onCl
 };
 
 const ShiftCredits = () => {
+  const { t } = useT();
   const [selected, setSelected] = useState<EmployeeCredits | null>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ['credit-overview'], queryFn: shiftApi.overview });
 
   return (
     <div className="p-4 md:p-8 max-w-5xl w-full mx-auto">
-      <h1 className="text-2xl font-bold text-[#2F2F2F]">Shift Change Credits</h1>
+      <h1 className="text-2xl font-bold text-[#2F2F2F]">{t('sc.title')}</h1>
       <p className="text-sm text-[#59554D]">
-        Credit hours per employee ({data?.hoursPerDay ?? 8} h = 1 day of leave). Click an employee to see each credit and its
-        history.
+        {t('sc.intro', { n: data?.hoursPerDay ?? 8 })}
       </p>
       {error && <div className="mt-4 bg-red-100 border border-red-300 text-red-700 px-3 py-2 rounded">{apiErrorMessage(error)}</div>}
 
@@ -133,17 +136,17 @@ const ShiftCredits = () => {
         <table className="w-full text-sm">
           <thead className="bg-[#F6F1E8] text-left text-[#3F3A31]">
             <tr>
-              <th className="px-4 py-3 font-semibold">Employee</th>
-              <th className="px-4 py-3 font-semibold">Available</th>
-              <th className="px-4 py-3 font-semibold">Pending</th>
-              <th className="px-4 py-3 font-semibold">Used</th>
-              <th className="px-4 py-3 font-semibold">Expiring in 7 days</th>
+              <th className="px-4 py-3 font-semibold">{t('common.employee')}</th>
+              <th className="px-4 py-3 font-semibold">{t('common.available')}</th>
+              <th className="px-4 py-3 font-semibold">{t('common.pending')}</th>
+              <th className="px-4 py-3 font-semibold">{t('common.used')}</th>
+              <th className="px-4 py-3 font-semibold">{t('sc.expiring7')}</th>
             </tr>
           </thead>
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-[#919191]">Loading...</td>
+                <td colSpan={5} className="px-4 py-8 text-center text-[#919191]">{t('common.loading')}</td>
               </tr>
             )}
             {data?.employees.map((e) => (
@@ -154,11 +157,11 @@ const ShiftCredits = () => {
                   </div>
                   <div className="text-xs text-[#919191]">{e.position ?? ''}</div>
                 </td>
-                <td className="px-4 py-3 font-semibold">{e.availableHours} h</td>
-                <td className="px-4 py-3">{e.reservedHours} h</td>
-                <td className="px-4 py-3">{e.usedHours} h</td>
+                <td className="px-4 py-3 font-semibold">{t('unit.h', { n: e.availableHours })}</td>
+                <td className="px-4 py-3">{t('unit.h', { n: e.reservedHours })}</td>
+                <td className="px-4 py-3">{t('unit.h', { n: e.usedHours })}</td>
                 <td className={`px-4 py-3 ${e.expiringSoonHours > 0 ? 'text-[#B3261E] font-semibold' : ''}`}>
-                  {e.expiringSoonHours} h
+                  {t('unit.h', { n: e.expiringSoonHours })}
                 </td>
               </tr>
             ))}

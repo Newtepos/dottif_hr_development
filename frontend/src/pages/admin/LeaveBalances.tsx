@@ -8,18 +8,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { leaveApi, type EmployeeBalances } from '@/api/leave';
 import type { Balance } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDateTime, formatDay } from '@/utils/format';
+import { formatDateTime, formatDay, leaveTypeName } from '@/utils/format';
+import { formatYear, tOr, useT } from '@/i18n';
 
 const TYPE_COLUMNS = ['ANNUAL', 'BUSINESS', 'MEDICAL'] as const;
-const TYPE_LABEL: Record<(typeof TYPE_COLUMNS)[number], string> = {
-  ANNUAL: 'Annual',
-  BUSINESS: 'Business',
-  MEDICAL: 'Medical',
-};
 
 type Selected = { employee: EmployeeBalances; balance: Balance };
 
 const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () => void }) => {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const [days, setDays] = useState('');
   const [reason, setReason] = useState('');
@@ -47,56 +44,56 @@ const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () =
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
         <h2 className="text-lg font-bold text-[#2F2F2F]">
-          {employee.firstName} {employee.lastName} · {balance.leaveType.name} {balance.year}
+          {employee.firstName} {employee.lastName} · {leaveTypeName(balance.leaveType)} {formatYear(balance.year)}
         </h2>
         <p className="text-sm text-[#59554D] mt-1">
-          Allocated {balance.allocatedDays} · Pending {balance.reservedDays} · Used {balance.usedDays} · Available{' '}
+          {t('bal.summary', { allocated: balance.allocatedDays, pending: balance.reservedDays, used: balance.usedDays })}{' '}
           <b>{balance.availableDays}</b>
         </p>
 
         <div className="grid gap-3 mt-5">
           <div className="grid gap-1.5">
-            <Label className="text-xs font-bold">Adjust allocation (days, e.g. 1, 0.5 or -1)</Label>
+            <Label className="text-xs font-bold">{t('bal.adjustLabel')}</Label>
             <Input type="number" step="0.5" value={days} onChange={(e) => setDays(e.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label className="text-xs font-bold">Reason (required, kept in the history)</Label>
+            <Label className="text-xs font-bold">{t('bal.reasonLabel')}</Label>
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           </div>
           {adjust.isError && <div className="text-sm text-red-700">{apiErrorMessage(adjust.error)}</div>}
-          {adjust.isSuccess && <div className="text-sm text-green-700">Adjusted.</div>}
+          {adjust.isSuccess && <div className="text-sm text-green-700">{t('bal.adjusted')}</div>}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose}>
-              Close
+              {t('common.close')}
             </Button>
             <Button onClick={() => adjust.mutate()} disabled={!valid || adjust.isPending} className="bg-[#3F3A31]">
-              {adjust.isPending ? 'Saving...' : 'Apply adjustment'}
+              {adjust.isPending ? t('common.saving') : t('bal.apply')}
             </Button>
           </div>
         </div>
 
-        <h3 className="text-sm font-bold text-[#2F2F2F] mt-6">History</h3>
+        <h3 className="text-sm font-bold text-[#2F2F2F] mt-6">{t('common.history')}</h3>
         <div className="mt-2 border border-[#F0ECE4] rounded-lg divide-y divide-[#F0ECE4] text-sm">
-          {ledger.map((t) => (
-            <div key={t.id} className="px-3 py-2 flex justify-between gap-3">
+          {ledger.map((tx) => (
+            <div key={tx.id} className="px-3 py-2 flex justify-between gap-3">
               <div>
                 <div className="font-medium">
-                  {t.type}
-                  {t.leaveRequestId ? ` · request #${t.leaveRequestId}` : ''}
+                  {tOr(`txType.${tx.type}`, tx.type)}
+                  {tx.leaveRequestId ? ` · ${t('ledger.request', { id: tx.leaveRequestId })}` : ''}
                 </div>
                 <div className="text-xs text-[#919191]">
-                  {formatDateTime(t.createdAt)}
-                  {t.actor ? ` · ${t.actor.firstName} ${t.actor.lastName}` : ' · system'}
-                  {t.note ? ` · ${t.note}` : ''}
+                  {formatDateTime(tx.createdAt)}
+                  {tx.actor ? ` · ${tx.actor.firstName} ${tx.actor.lastName}` : ` · ${t('common.system')}`}
+                  {tx.note ? ` · ${tx.note}` : ''}
                 </div>
               </div>
-              <div className={t.amount < 0 ? 'text-red-700' : 'text-green-700'}>
-                {t.amount > 0 ? '+' : ''}
-                {t.amount}
+              <div className={tx.amount < 0 ? 'text-red-700' : 'text-green-700'}>
+                {tx.amount > 0 ? '+' : ''}
+                {tx.amount}
               </div>
             </div>
           ))}
-          {ledger.length === 0 && <div className="px-3 py-2 text-[#919191]">No history yet.</div>}
+          {ledger.length === 0 && <div className="px-3 py-2 text-[#919191]">{t('common.noHistory')}</div>}
         </div>
       </div>
     </div>
@@ -104,6 +101,7 @@ const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () =
 };
 
 const LeaveBalances = () => {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
@@ -123,9 +121,9 @@ const LeaveBalances = () => {
     <div className="p-4 md:p-8 max-w-6xl w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#2F2F2F]">Leave Balances</h1>
+          <h1 className="text-2xl font-bold text-[#2F2F2F]">{t('bal.title')}</h1>
           <p className="text-sm text-[#59554D]">
-            Available / allocated days per employee. Click a balance to adjust it or see its history.
+            {t('bal.intro')}
           </p>
         </div>
         <div className="flex gap-2">
@@ -136,21 +134,21 @@ const LeaveBalances = () => {
             <SelectContent>
               {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
                 <SelectItem key={y} value={String(y)}>
-                  {y}
+                  {formatYear(y)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Button variant="outline" onClick={() => allocate.mutate()} disabled={allocate.isPending}>
-            Allocate {year}
+            {t('bal.allocate', { year: formatYear(year) })}
           </Button>
         </div>
       </div>
       {allocate.isSuccess && (
         <div className="mt-3 text-sm text-green-700">
           {allocate.data.created === 0
-            ? `All active employees already have ${year} balances.`
-            : `Created ${allocate.data.created} balance(s) for ${year}.`}
+            ? t('bal.allHave', { year: formatYear(year) })
+            : t('bal.created', { n: allocate.data.created, year: formatYear(year) })}
         </div>
       )}
       {error && <div className="mt-4 bg-red-100 border border-red-300 text-red-700 px-3 py-2 rounded">{apiErrorMessage(error)}</div>}
@@ -159,11 +157,11 @@ const LeaveBalances = () => {
         <table className="w-full text-sm">
           <thead className="bg-[#F6F1E8] text-left text-[#3F3A31]">
             <tr>
-              <th className="px-4 py-3 font-semibold">Employee</th>
-              <th className="px-4 py-3 font-semibold">Start date</th>
+              <th className="px-4 py-3 font-semibold">{t('common.employee')}</th>
+              <th className="px-4 py-3 font-semibold">{t('common.startDate')}</th>
               {TYPE_COLUMNS.map((c) => (
                 <th key={c} className="px-4 py-3 font-semibold">
-                  {TYPE_LABEL[c]}
+                  {t(`bal.col.${c}`)}
                 </th>
               ))}
             </tr>
@@ -171,7 +169,7 @@ const LeaveBalances = () => {
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-[#919191]">Loading...</td>
+                <td colSpan={5} className="px-4 py-8 text-center text-[#919191]">{t('common.loading')}</td>
               </tr>
             )}
             {data?.employees.map((e) => (
@@ -196,7 +194,7 @@ const LeaveBalances = () => {
                           <span className="text-[#919191]"> / {b.allocatedDays}</span>
                           {(b.reservedDays > 0 || b.usedDays > 0) && (
                             <div className="text-xs text-[#919191]">
-                              {b.reservedDays} pending · {b.usedDays} used
+                              {t('bal.pendingUsed', { pending: b.reservedDays, used: b.usedDays })}
                             </div>
                           )}
                         </button>

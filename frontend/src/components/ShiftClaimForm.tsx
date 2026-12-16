@@ -6,9 +6,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { shiftApi } from '@/api/shift';
 import { apiErrorMessage } from '@/utils/auth';
 import { formatDay, formatHours, toIsoDay } from '@/utils/format';
+import { useT } from '@/i18n';
 
 /** Claim extra hours worked; the supervisor's approval turns them into a Shift Change credit. */
 const ShiftClaimForm = () => {
+  const { t } = useT();
   const queryClient = useQueryClient();
   const today = toIsoDay(new Date());
   const [workDate, setWorkDate] = useState('');
@@ -23,7 +25,7 @@ const ShiftClaimForm = () => {
   const submit = useMutation({
     mutationFn: () => shiftApi.claim({ workDate, hours: n, details: details.trim() || undefined }),
     onSuccess: (r) => {
-      setSuccess(`${formatHours(r.hours)} on ${formatDay(r.workDate)} sent to your supervisor.`);
+      setSuccess(t('shift.sent', { what: t('shift.hoursOn', { hours: formatHours(r.hours), date: formatDay(r.workDate) }) }));
       setWorkDate('');
       setHours('');
       setDetails('');
@@ -42,12 +44,11 @@ const ShiftClaimForm = () => {
     >
       <div className="flex flex-col gap-3">
         <p className="text-xs text-[#59554D]">
-          Claim extra hours you worked. Once your supervisor approves, they become credits you can use for Shift Change
-          Leave within one month.
+          {t('shift.intro')}
         </p>
         <div className="flex flex-row gap-2 justify-between items-center">
           <label htmlFor="work-date" className="text-xs font-bold">
-            Work Date
+            {t('shift.workDate')}
           </label>
           <Input
             id="work-date"
@@ -63,7 +64,7 @@ const ShiftClaimForm = () => {
         </div>
         <div className="flex flex-row gap-2 justify-between items-center">
           <label htmlFor="extra-hours" className="text-xs font-bold">
-            Extra Hours
+            {t('shift.extraHours')}
           </label>
           <Input
             id="extra-hours"
@@ -71,7 +72,7 @@ const ShiftClaimForm = () => {
             min={0.5}
             max={24}
             step={0.5}
-            placeholder="e.g. 2.5"
+            placeholder={t('shift.hoursPlaceholder')}
             value={hours}
             onChange={(e) => {
               setHours(e.target.value);
@@ -81,15 +82,15 @@ const ShiftClaimForm = () => {
           />
         </div>
         {hours !== '' && !hoursValid && (
-          <div className="text-[11px] text-[#B3261E]">Use 0.5 to 24 hours, in steps of 0.5.</div>
+          <div className="text-[11px] text-[#B3261E]">{t('shift.hoursRule')}</div>
         )}
         <div className="flex flex-row gap-2 justify-between items-start">
           <label htmlFor="shift-details" className="text-xs font-bold pt-1">
-            Details
+            {t('common.details')}
           </label>
           <Textarea
             id="shift-details"
-            placeholder="Optional, e.g. what you worked on"
+            placeholder={t('shift.detailsPlaceholder')}
             value={details}
             onChange={(e) => setDetails(e.target.value)}
             rows={3}
@@ -109,7 +110,7 @@ const ShiftClaimForm = () => {
           <div className="bg-green-50 border border-green-200 text-green-800 rounded-[8px] px-3 py-2 text-xs">
             {success}{' '}
             <Link to="/my-requests?tab=shift" className="underline font-semibold">
-              View my claims
+              {t('shift.viewClaims')}
             </Link>
           </div>
         )}
@@ -118,7 +119,7 @@ const ShiftClaimForm = () => {
           disabled={!canSubmit || submit.isPending}
           className="w-full h-[40px] bg-[#174C3D] text-white rounded-[8px] cursor-pointer disabled:bg-[#EAEAEA] disabled:text-[#999999] disabled:cursor-not-allowed"
         >
-          {submit.isPending ? 'Sending...' : 'Submit claim'}
+          {submit.isPending ? t('common.sending') : t('shift.submitClaim')}
         </button>
       </div>
     </form>

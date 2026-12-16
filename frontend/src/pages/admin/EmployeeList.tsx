@@ -6,14 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { usersApi, type UserFilters } from '@/api/users';
-import { ROLE_LABELS, type Role } from '@/types/auth';
+import { roleLabel, ROLES, type Role } from '@/types/auth';
+import { useT } from '@/i18n';
+import { formatDay } from '@/utils/format';
 import { apiErrorMessage } from '@/utils/auth';
 import { cn } from '@/lib/utils';
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
 const EmployeeList = () => {
+  const { t } = useT();
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<Role | 'ALL'>('ALL');
   const [status, setStatus] = useState<NonNullable<UserFilters['status']>>('active');
@@ -28,12 +28,12 @@ const EmployeeList = () => {
     <div className="p-4 md:p-8 max-w-6xl w-full mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#2F2F2F]">Employees</h1>
-          <p className="text-sm text-[#59554D]">Create accounts, assign supervisors and roles, deactivate leavers.</p>
+          <h1 className="text-2xl font-bold text-[#2F2F2F]">{t('emp.title')}</h1>
+          <p className="text-sm text-[#59554D]">{t('emp.intro')}</p>
         </div>
         <Button asChild className="bg-[#3F3A31] hover:bg-[#2F2F2F]">
           <Link to="/admin/employees/new">
-            <Plus /> New employee
+            <Plus /> {t('emp.new')}
           </Link>
         </Button>
       </div>
@@ -43,7 +43,7 @@ const EmployeeList = () => {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#919191]" />
           <Input
             className="pl-9 bg-white"
-            placeholder="Search name, email or position"
+            placeholder={t('emp.search')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -53,10 +53,10 @@ const EmployeeList = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All roles</SelectItem>
-            <SelectItem value="EMPLOYEE">Employee</SelectItem>
-            <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
-            <SelectItem value="ADMIN">Administrator</SelectItem>
+            <SelectItem value="ALL">{t('emp.allRoles')}</SelectItem>
+            {ROLES.map((r) => (
+              <SelectItem key={r} value={r}>{roleLabel(r)}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
@@ -64,9 +64,9 @@ const EmployeeList = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="inactive">Inactive</SelectItem>
-            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="active">{t('emp.active')}</SelectItem>
+            <SelectItem value="inactive">{t('emp.inactive')}</SelectItem>
+            <SelectItem value="all">{t('emp.all')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -77,23 +77,23 @@ const EmployeeList = () => {
         <table className="w-full text-sm">
           <thead className="bg-[#F6F1E8] text-left text-[#3F3A31]">
             <tr>
-              <th className="px-4 py-3 font-semibold">Name</th>
-              <th className="px-4 py-3 font-semibold">Position</th>
-              <th className="px-4 py-3 font-semibold">Role</th>
-              <th className="px-4 py-3 font-semibold">Supervisor</th>
-              <th className="px-4 py-3 font-semibold">Start date</th>
-              <th className="px-4 py-3 font-semibold">Status</th>
+              <th className="px-4 py-3 font-semibold">{t('common.name')}</th>
+              <th className="px-4 py-3 font-semibold">{t('emp.position')}</th>
+              <th className="px-4 py-3 font-semibold">{t('emp.role')}</th>
+              <th className="px-4 py-3 font-semibold">{t('emp.supervisor')}</th>
+              <th className="px-4 py-3 font-semibold">{t('common.startDate')}</th>
+              <th className="px-4 py-3 font-semibold">{t('emp.status')}</th>
             </tr>
           </thead>
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[#919191]">Loading...</td>
+                <td colSpan={6} className="px-4 py-8 text-center text-[#919191]">{t('common.loading')}</td>
               </tr>
             )}
             {users?.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[#919191]">No employees match these filters.</td>
+                <td colSpan={6} className="px-4 py-8 text-center text-[#919191]">{t('emp.noMatch')}</td>
               </tr>
             )}
             {users?.map((u) => (
@@ -105,9 +105,9 @@ const EmployeeList = () => {
                   <div className="text-xs text-[#919191]">{u.email}</div>
                 </td>
                 <td className="px-4 py-3">{u.position ?? '-'}</td>
-                <td className="px-4 py-3">{ROLE_LABELS[u.role]}</td>
+                <td className="px-4 py-3">{roleLabel(u.role)}</td>
                 <td className="px-4 py-3">{u.supervisor ? `${u.supervisor.firstName} ${u.supervisor.lastName}` : '-'}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{formatDate(u.startDate)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{formatDay(u.startDate)}</td>
                 <td className="px-4 py-3">
                   <span
                     className={cn(
@@ -115,7 +115,7 @@ const EmployeeList = () => {
                       u.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700',
                     )}
                   >
-                    {u.isActive ? 'Active' : 'Inactive'}
+                    {u.isActive ? t('emp.active') : t('emp.inactive')}
                   </span>
                 </td>
               </tr>

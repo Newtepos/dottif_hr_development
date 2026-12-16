@@ -4,10 +4,18 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { leaveApi } from '@/api/leave';
 import StatusBadge from '@/components/StatusBadge';
 import type { Holiday, LeaveRequest, RequestStatus } from '@/types/leave';
-import { formatLeaveAmount, formatRange, STATUS_LABEL, toIsoDay } from '@/utils/format';
+import { formatLeaveAmount, formatRange, leaveTypeName, statusLabel, toIsoDay } from '@/utils/format';
+import { dateLocale, t, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** Weekday names Monday to Sunday in the chosen language (5 Jan 1970 was a Monday): Mon Tue ... / จ อ ... */
+const weekdayNames = () =>
+  Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.UTC(1970, 0, 5 + i)).toLocaleDateString(dateLocale(), {
+      weekday: dateLocale() === 'th-TH' ? 'narrow' : 'short',
+      timeZone: 'UTC',
+    }),
+  );
 
 /** Chip and dot colours per status, matching the status badges. */
 const CHIP: Record<RequestStatus, string> = {
@@ -37,10 +45,10 @@ const isWeekend = (iso: string) => [0, 6].includes(new Date(`${iso}T00:00:00Z`).
 const portionLabel = (r: LeaveRequest, iso: string) => {
   const start = r.startDate.slice(0, 10);
   const end = r.endDate.slice(0, 10);
-  if (r.startPortion === 'HOURS') return r.hours !== null ? `${r.hours}h` : '';
-  if (start === end) return r.startPortion === 'MORNING' ? 'AM' : r.startPortion === 'AFTERNOON' ? 'PM' : '';
-  if (iso === start && r.startPortion === 'AFTERNOON') return 'PM';
-  if (iso === end && r.endPortion === 'MORNING') return 'AM';
+  if (r.startPortion === 'HOURS') return r.hours !== null ? t('unit.h', { n: r.hours }) : '';
+  if (start === end) return r.startPortion === 'MORNING' ? t('cal.am') : r.startPortion === 'AFTERNOON' ? t('cal.pm') : '';
+  if (iso === start && r.startPortion === 'AFTERNOON') return t('cal.pm');
+  if (iso === end && r.endPortion === 'MORNING') return t('cal.am');
   return '';
 };
 
@@ -55,6 +63,7 @@ type DayEntry = { request: LeaveRequest; portion: string };
 
 /** Month calendar of the signed-in user's own leave requests and the public holidays. */
 const LeaveCalendar = () => {
+  const { lang } = useT();
   const today = toIsoDay(new Date());
   const [month, setMonth] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 }));
   const [showClosed, setShowClosed] = useState(false);
@@ -98,7 +107,9 @@ const LeaveCalendar = () => {
       }
     }
     return map;
-  }, [requests, days, holidays, showClosed]);
+    // lang is not read here, but the AM/PM labels built above are translated, so rebuild on a language switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requests, days, holidays, showClosed, lang]);
 
   const move = (delta: number) => {
     setSelected(null);
@@ -113,19 +124,19 @@ const LeaveCalendar = () => {
   };
   const isCurrentMonth = today.startsWith(monthPrefix);
 
-  const title = utc(month.y, month.m, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const title = utc(month.y, month.m, 1).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const selectedEntries = selected ? byDay.get(selected) ?? [] : [];
   const selectedHoliday = selected ? holidays.get(selected) : undefined;
 
   return (
     <section className="bg-white rounded-xl border border-[#E5E0D6] p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="font-semibold text-[#2F2F2F]">My leave calendar</h2>
+        <h2 className="font-semibold text-[#2F2F2F]">{t('cal.title')}</h2>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => move(-1)}
-            aria-label="Previous month"
+            aria-label={t('cal.prev')}
             className="p-1.5 rounded-lg text-[#59554D] hover:bg-[#F5F2EC]"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -136,7 +147,7 @@ const LeaveCalendar = () => {
           <button
             type="button"
             onClick={() => move(1)}
-            aria-label="Next month"
+            aria-label={t('cal.next')}
             className="p-1.5 rounded-lg text-[#59554D] hover:bg-[#F5F2EC]"
           >
             <ChevronRight className="w-5 h-5" />
@@ -147,13 +158,13 @@ const LeaveCalendar = () => {
             disabled={isCurrentMonth}
             className="ml-1 px-3 py-1 rounded-lg border border-[#E5E0D6] text-sm text-[#357a67] hover:bg-[#F5F2EC] disabled:opacity-40 disabled:hover:bg-transparent"
           >
-            Today
+            {t('cal.today')}
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-7 text-xs font-medium text-[#919191] mb-1">
-        {WEEKDAYS.map((w) => (
+        {weekdayNames().map((w) => (
           <div key={w} className="px-1 py-1 text-center md:text-left">
             {w}
           </div>
@@ -167,8 +178,8 @@ const LeaveCalendar = () => {
           const entries = byDay.get(iso) ?? [];
           const weekend = isWeekend(iso);
           const label = [
-            holiday ? `Holiday: ${holiday.name}` : '',
-            ...entries.map((e) => `${e.request.leaveType.name}${e.portion ? ` (${e.portion})` : ''}: ${STATUS_LABEL[e.request.status]}`),
+            holiday ? t('cal.holiday', { name: holiday.name }) : '',
+            ...entries.map((e) => `${leaveTypeName(e.request.leaveType)}${e.portion ? ` (${e.portion})` : ''}: ${statusLabel(e.request.status)}`),
           ]
             .filter(Boolean)
             .join('\n');
@@ -205,11 +216,11 @@ const LeaveCalendar = () => {
                         key={e.request.id}
                         className={cn('text-[11px] leading-tight rounded border px-1 py-0.5 truncate', CHIP[e.request.status])}
                       >
-                        {e.request.leaveType.name}
+                        {leaveTypeName(e.request.leaveType)}
                         {e.portion ? ` · ${e.portion}` : ''}
                       </span>
                     ))}
-                    {entries.length > 2 && <span className="text-[11px] text-[#919191]">+{entries.length - 2} more</span>}
+                    {entries.length > 2 && <span className="text-[11px] text-[#919191]">{t('cal.more', { n: entries.length - 2 })}</span>}
                   </div>
                   {/* Mobile: coloured dots. */}
                   <div className="flex md:hidden gap-0.5 flex-wrap">
@@ -228,7 +239,7 @@ const LeaveCalendar = () => {
       {selected && (
         <div className="mt-3 rounded-lg border border-[#E5E0D6] bg-[#FAF8F4] px-3 py-2 text-sm">
           <div className="font-medium text-[#2F2F2F] mb-1">
-            {new Date(`${selected}T00:00:00Z`).toLocaleDateString('en-GB', {
+            {new Date(`${selected}T00:00:00Z`).toLocaleDateString(dateLocale(), {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
@@ -236,14 +247,14 @@ const LeaveCalendar = () => {
               timeZone: 'UTC',
             })}
           </div>
-          {selectedHoliday && <div className="text-red-700">Public holiday: {selectedHoliday.name}</div>}
+          {selectedHoliday && <div className="text-red-700">{t('cal.publicHoliday', { name: selectedHoliday.name })}</div>}
           {selectedEntries.length === 0 && !selectedHoliday && (
-            <div className="text-[#919191]">{isWeekend(selected) ? 'Weekend.' : 'No leave on this day.'}</div>
+            <div className="text-[#919191]">{isWeekend(selected) ? t('cal.weekend') : t('cal.noLeave')}</div>
           )}
           {selectedEntries.map(({ request: r }) => (
             <div key={r.id} className="flex items-center gap-3 py-1">
               <div className="flex-1 min-w-0">
-                <div className="font-medium text-[#2F2F2F]">{r.leaveType.name}</div>
+                <div className="font-medium text-[#2F2F2F]">{leaveTypeName(r.leaveType)}</div>
                 <div className="text-xs text-[#59554D]">
                   {formatRange(r.startDate, r.endDate, r.startPortion, r.endPortion)} · {formatLeaveAmount(r)}
                 </div>
@@ -256,18 +267,18 @@ const LeaveCalendar = () => {
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#59554D]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded border border-dashed border-amber-300 bg-amber-100" /> Pending
+          <span className="w-3 h-3 rounded border border-dashed border-amber-300 bg-amber-100" /> {statusLabel('PENDING')}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded border border-green-300 bg-green-100" /> Approved
+          <span className="w-3 h-3 rounded border border-green-300 bg-green-100" /> {statusLabel('APPROVED')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded bg-[#FAF8F4] border border-[#E5E0D6]" />
-          <span className="text-red-700">Holiday</span> / weekend
+          <span className="text-red-700">{t('cal.legendHoliday')}</span> {t('cal.legendWeekend')}
         </span>
         <label className="ml-auto inline-flex items-center gap-1.5 cursor-pointer select-none">
           <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="accent-[#357a67]" />
-          Show rejected and cancelled
+          {t('cal.showClosed')}
         </label>
       </div>
     </section>

@@ -2,28 +2,29 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarPlus, ClipboardCheck, Clock } from 'lucide-react';
 import { useStore } from '@/store';
-import { ROLE_LABELS } from '@/types/auth';
+import { roleLabel } from '@/types/auth';
 import BalanceSummary from '@/components/BalanceSummary';
 import LeaveCalendar from '@/components/LeaveCalendar';
 import StatusBadge from '@/components/StatusBadge';
 import { dashboardApi } from '@/api/dashboard';
 import type { LeaveRequest } from '@/types/leave';
 import type { ShiftChangeRequest } from '@/types/shift';
-import { formatDay, formatHours, formatLeaveAmount, formatRange } from '@/utils/format';
+import { formatDay, formatHours, formatLeaveAmount, formatRange, leaveTypeName } from '@/utils/format';
+import { t, useT } from '@/i18n';
 
 type Row = { key: string; title: string; when: string; status: LeaveRequest['status']; note?: string | null };
 
 const leaveRow = (r: LeaveRequest): Row => ({
   key: `l${r.id}`,
-  title: r.leaveType.name,
+  title: leaveTypeName(r.leaveType),
   when: `${formatRange(r.startDate, r.endDate, r.startPortion, r.endPortion)} · ${formatLeaveAmount(r)}`,
   status: r.status,
   note: r.reviewNote ?? r.cancelReason,
 });
 const shiftRow = (r: ShiftChangeRequest): Row => ({
   key: `s${r.id}`,
-  title: 'Shift Change claim',
-  when: `${formatHours(r.hours)} on ${formatDay(r.workDate)}`,
+  title: t('shift.claimTitle'),
+  when: t('shift.hoursOn', { hours: formatHours(r.hours), date: formatDay(r.workDate) }),
   status: r.status,
   note: r.reviewNote ?? r.cancelReason,
 });
@@ -63,6 +64,7 @@ const RowList = ({ rows, empty }: { rows: Row[]; empty: string }) =>
 /** Employee dashboard (proposal section 9). Supervisors also see their approval queue and who is off soon. */
 const Main = () => {
   const { user } = useStore();
+  const { lang } = useT();
   const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: dashboardApi.get });
   if (!user) return null;
 
@@ -73,11 +75,11 @@ const Main = () => {
     <div className="p-4 md:p-8 max-w-5xl w-full mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-[#2F2F2F]">Hello, {user.firstName}</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-[#2F2F2F]">{t('main.hello', { name: user.firstName })}</h1>
           <p className="text-[#59554D] mt-1 text-sm">
-            {ROLE_LABELS[user.role]}
+            {roleLabel(user.role)}
             {user.position ? ` · ${user.position}` : ''}
-            {user.supervisor ? ` · Supervisor: ${user.supervisor.firstName} ${user.supervisor.lastName}` : ''}
+            {user.supervisor ? ` · ${t('main.supervisor', { name: `${user.supervisor.firstName} ${user.supervisor.lastName}` })}` : ''}
           </p>
         </div>
         <div className="flex gap-2">
@@ -85,12 +87,12 @@ const Main = () => {
             to="/leave-request"
             className="inline-flex items-center gap-2 bg-[#174C3D] text-white rounded-lg px-4 py-2 text-sm hover:bg-[#0f3a2e]"
           >
-            <CalendarPlus className="w-4 h-4" /> Request leave
+            <CalendarPlus className="w-4 h-4" /> {t('main.requestLeave')}
           </Link>
         </div>
       </div>
 
-      {isLoading && <div className="mt-8 text-[#919191]">Loading...</div>}
+      {isLoading && <div className="mt-8 text-[#919191]">{t('common.loading')}</div>}
       {data && (
         <>
           <div className="mt-6">
@@ -101,10 +103,13 @@ const Main = () => {
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <Clock className="w-4 h-4 mt-0.5 shrink-0" />
               <div>
-                Shift Change credits expiring soon:{' '}
-                {data.credits.expiringSoon.map((c) => `${formatHours(c.availableHours)} after ${formatDay(c.validUntil)}`).join(', ')}.{' '}
+                {t('main.expiringSoon')}{' '}
+                {data.credits.expiringSoon
+                  .map((c) => t('main.expiringItem', { hours: formatHours(c.availableHours), date: formatDay(c.validUntil) }))
+                  .join(', ')}
+                {lang === 'en' ? '.' : ''}{' '}
                 <Link to="/leave-request" className="underline font-medium">
-                  Use them
+                  {t('main.useThem')}
                 </Link>
               </div>
             </div>
@@ -124,13 +129,13 @@ const Main = () => {
                 <div>
                   <div className="text-2xl font-bold text-[#174C3D]">{data.team.pendingApprovals}</div>
                   <div className="text-sm text-[#59554D]">
-                    {data.team.pendingApprovals === 1 ? 'request waits' : 'requests wait'} for your approval
+                    {t('main.waitApproval', { count: data.team.pendingApprovals })}
                   </div>
                 </div>
               </Link>
-              <Panel title="Team leave, next 14 days">
+              <Panel title={t('main.teamLeave')}>
                 {data.team.upcoming.length === 0 ? (
-                  <div className="text-sm text-[#919191]">Nobody on your team is off.</div>
+                  <div className="text-sm text-[#919191]">{t('main.nobodyOff')}</div>
                 ) : (
                   <div className="divide-y divide-[#F0ECE4]">
                     {data.team.upcoming.map((r) => (
@@ -150,11 +155,11 @@ const Main = () => {
           )}
 
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <Panel title="Pending requests" link={{ to: '/my-requests', label: 'All requests' }}>
-              <RowList rows={pending} empty="Nothing pending." />
+            <Panel title={t('main.pending')} link={{ to: '/my-requests', label: t('main.allRequests') }}>
+              <RowList rows={pending} empty={t('main.nothingPending')} />
             </Panel>
-            <Panel title="Recent decisions (30 days)" link={{ to: '/my-requests', label: 'History' }}>
-              <RowList rows={recent} empty="No approved, rejected or cancelled requests lately." />
+            <Panel title={t('main.recent')} link={{ to: '/my-requests', label: t('common.history') }}>
+              <RowList rows={recent} empty={t('main.noRecent')} />
             </Panel>
           </div>
         </>

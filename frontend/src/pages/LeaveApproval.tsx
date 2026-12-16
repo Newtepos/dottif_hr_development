@@ -12,16 +12,17 @@ import { leaveApi } from '@/api/leave';
 import type { LeaveRequest, RequestStatus } from '@/types/leave';
 import type { ShiftChangeRequest } from '@/types/shift';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDateTime, formatDay, formatHours, formatLeaveAmount, formatRange } from '@/utils/format';
+import { formatDateTime, formatDay, formatHours, formatLeaveAmount, formatRange, leaveTypeName } from '@/utils/format';
+import { formatYear, t, useT } from '@/i18n';
 
 type Item = { kind: 'leave'; r: LeaveRequest } | { kind: 'shift'; r: ShiftChangeRequest };
 const keyOf = (i: Item) => `${i.kind}-${i.r.id}`;
 const nameOf = (i: Item) => `${i.r.user.firstName} ${i.r.user.lastName}`;
-const titleOf = (i: Item) => (i.kind === 'leave' ? i.r.leaveType.name : 'Shift Change claim');
+const titleOf = (i: Item) => (i.kind === 'leave' ? leaveTypeName(i.r.leaveType) : t('shift.claimTitle'));
 const whenOf = (i: Item) =>
   i.kind === 'leave'
     ? `${formatRange(i.r.startDate, i.r.endDate, i.r.startPortion, i.r.endPortion)} · ${formatLeaveAmount(i.r)}`
-    : `${formatHours(i.r.hours)} on ${formatDay(i.r.workDate)}`;
+    : t('shift.hoursOn', { hours: formatHours(i.r.hours), date: formatDay(i.r.workDate) });
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div>
@@ -45,11 +46,12 @@ const ReasonForm = ({
   onClose: () => void;
 }) => {
   const [reason, setReason] = useState('');
+  useT();
   return (
     <div className="grid gap-2 mt-3">
       <Textarea
         autoFocus
-        placeholder="Reason (required, sent to the employee)"
+        placeholder={t('appr.reasonPlaceholder')}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         maxLength={1000}
@@ -58,7 +60,7 @@ const ReasonForm = ({
       {!!error && <div className="text-sm text-red-700">{apiErrorMessage(error)}</div>}
       <div className="flex gap-2 justify-end">
         <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
-          Back
+          {t('common.back')}
         </Button>
         <Button variant="destructive" size="sm" disabled={reason.trim().length < 3 || busy} onClick={() => onSubmit(reason.trim())}>
           {label}
@@ -69,6 +71,7 @@ const ReasonForm = ({
 };
 
 const Detail = ({ item, onDone }: { item: Item; onDone: () => void }) => {
+  useT();
   const queryClient = useQueryClient();
   const [rejecting, setRejecting] = useState(false);
   const year = item.kind === 'leave' ? Number(item.r.startDate.slice(0, 4)) : undefined;
@@ -110,10 +113,10 @@ const Detail = ({ item, onDone }: { item: Item; onDone: () => void }) => {
       <div className="grid gap-3">
         {item.kind === 'leave' ? (
           <>
-            <Row label="Dates">{whenOf(item)}</Row>
-            {item.r.reason && <Row label="Reason">{item.r.reason}</Row>}
+            <Row label={t('appr.dates')}>{whenOf(item)}</Row>
+            {item.r.reason && <Row label={t('common.reason')}>{item.r.reason}</Row>}
             {item.r.attachments.length > 0 && (
-              <Row label="Attachment">
+              <Row label={t('common.attachment')}>
                 {item.r.attachments.map((a) => (
                   <a key={a.id} href={leaveApi.attachmentUrl(item.r.id, a.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
                     <Paperclip className="w-3.5 h-3.5" /> {a.originalName}
@@ -122,35 +125,35 @@ const Detail = ({ item, onDone }: { item: Item; onDone: () => void }) => {
               </Row>
             )}
             {item.r.creditUsages.length > 0 ? (
-              <Row label="Paid with credits">
-                {item.r.creditUsages.map((u) => `${formatHours(u.hours)} (worked ${formatDay(u.workDate)})`).join(', ')}
+              <Row label={t('appr.paidCredits')}>
+                {item.r.creditUsages.map((u) => t('appr.workedOn', { hours: formatHours(u.hours), date: formatDay(u.workDate) })).join(', ')}
               </Row>
             ) : (
               balance && (
-                <Row label={`${balance.leaveType.name} balance ${balance.year}`}>
-                  {balance.availableDays} available · {balance.reservedDays} pending (incl. this request) · {balance.usedDays} used
+                <Row label={t('appr.balanceLabel', { type: leaveTypeName(balance.leaveType), year: formatYear(balance.year) })}>
+                  {t('appr.balanceLine', { available: balance.availableDays, pending: balance.reservedDays, used: balance.usedDays })}
                 </Row>
               )
             )}
           </>
         ) : (
           <>
-            <Row label="Work date">{formatDay(item.r.workDate)}</Row>
-            <Row label="Extra hours">{formatHours(item.r.hours)}</Row>
-            {item.r.details && <Row label="Details">{item.r.details}</Row>}
+            <Row label={t('appr.workDate')}>{formatDay(item.r.workDate)}</Row>
+            <Row label={t('appr.extraHours')}>{formatHours(item.r.hours)}</Row>
+            {item.r.details && <Row label={t('common.details')}>{item.r.details}</Row>}
             {summary && (
-              <Row label="Current credits">
-                {formatHours(summary.credits.availableHours)} available ({summary.credits.hoursPerDay} h = 1 day)
+              <Row label={t('appr.currentCredits')}>
+                {t('appr.creditsLine', { hours: formatHours(summary.credits.availableHours), n: summary.credits.hoursPerDay })}
               </Row>
             )}
           </>
         )}
-        <Row label="Submitted">{formatDateTime(item.r.createdAt)}</Row>
+        <Row label={t('common.submitted')}>{formatDateTime(item.r.createdAt)}</Row>
       </div>
 
       {approve.isError && <div className="mt-4 text-sm text-red-700">{apiErrorMessage(approve.error)}</div>}
       {rejecting ? (
-        <ReasonForm label="Reject request" busy={busy} error={reject.error} onSubmit={(r) => reject.mutate(r)} onClose={() => setRejecting(false)} />
+        <ReasonForm label={t('appr.rejectRequest')} busy={busy} error={reject.error} onSubmit={(r) => reject.mutate(r)} onClose={() => setRejecting(false)} />
       ) : (
         <div className="flex gap-3 mt-6">
           <button
@@ -158,14 +161,14 @@ const Detail = ({ item, onDone }: { item: Item; onDone: () => void }) => {
             disabled={busy}
             className="flex-1 h-[40px] rounded-[8px] border border-[#B3261E] text-[#B3261E] cursor-pointer disabled:opacity-50"
           >
-            Reject
+            {t('appr.reject')}
           </button>
           <button
             onClick={() => approve.mutate()}
             disabled={busy}
             className="flex-1 h-[40px] rounded-[8px] bg-[#174C3D] text-white cursor-pointer disabled:opacity-50"
           >
-            {approve.isPending ? 'Approving...' : 'Approve'}
+            {approve.isPending ? t('appr.approving') : t('appr.approve')}
           </button>
         </div>
       )}
@@ -174,6 +177,7 @@ const Detail = ({ item, onDone }: { item: Item; onDone: () => void }) => {
 };
 
 const Pending = () => {
+  useT();
   const [params, setParams] = useSearchParams();
   const { data, isLoading, error } = useQuery({ queryKey: ['approvals', 'pending'], queryFn: approvalsApi.pending });
   const items: Item[] = useMemo(
@@ -198,9 +202,9 @@ const Pending = () => {
   return (
     <div className="flex flex-col lg:flex-row gap-4 items-start">
       <div className="flex flex-col gap-3 w-full lg:w-[380px] shrink-0">
-        {isLoading && <div className="text-center py-6 text-[#59554D]">Loading...</div>}
+        {isLoading && <div className="text-center py-6 text-[#59554D]">{t('common.loading')}</div>}
         {!isLoading && items.length === 0 && (
-          <div className="bg-white/90 rounded-[12px] p-6 text-center text-[#59554D]">Nothing waiting for you. 🎉</div>
+          <div className="bg-white/90 rounded-[12px] p-6 text-center text-[#59554D]">{t('appr.nothing')}</div>
         )}
         {items.map((i) => {
           const active = current && keyOf(current) === keyOf(i);
@@ -229,6 +233,7 @@ const Pending = () => {
 };
 
 const History = () => {
+  useT();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<RequestStatus | 'ALL'>('ALL');
   const [cancelling, setCancelling] = useState<LeaveRequest | null>(null);
@@ -253,24 +258,24 @@ const History = () => {
   return (
     <div className="bg-white/95 rounded-[12px] shadow-md p-4 md:p-6">
       <div className="flex flex-wrap justify-between items-center gap-3">
-        <p className="text-sm text-[#59554D]">Your team's requests, latest dates first. You can cancel approved leave if needed.</p>
+        <p className="text-sm text-[#59554D]">{t('appr.historyIntro')}</p>
         <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
           <SelectTrigger className="w-[170px] bg-white">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All statuses</SelectItem>
-            <SelectItem value="PENDING">Pending</SelectItem>
-            <SelectItem value="APPROVED">Approved</SelectItem>
-            <SelectItem value="REJECTED">Rejected</SelectItem>
-            <SelectItem value="CANCELLED">Cancelled</SelectItem>
+            <SelectItem value="ALL">{t('common.allStatuses')}</SelectItem>
+            <SelectItem value="PENDING">{t('status.PENDING')}</SelectItem>
+            <SelectItem value="APPROVED">{t('status.APPROVED')}</SelectItem>
+            <SelectItem value="REJECTED">{t('status.REJECTED')}</SelectItem>
+            <SelectItem value="CANCELLED">{t('status.CANCELLED')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       {error && <div className="mt-4 bg-red-100 border border-red-300 text-red-700 px-3 py-2 rounded">{apiErrorMessage(error)}</div>}
       <div className="mt-4 divide-y divide-[#F0ECE4]">
-        {isLoading && <div className="py-6 text-center text-[#919191]">Loading...</div>}
-        {!isLoading && items.length === 0 && <div className="py-6 text-center text-[#919191]">No requests.</div>}
+        {isLoading && <div className="py-6 text-center text-[#919191]">{t('common.loading')}</div>}
+        {!isLoading && items.length === 0 && <div className="py-6 text-center text-[#919191]">{t('appr.noRequests')}</div>}
         {items.map((i) => (
           <div key={keyOf(i)} className="py-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -279,10 +284,11 @@ const History = () => {
                   {nameOf(i)} · <span className="text-[#357a67]">{titleOf(i)}</span>
                 </div>
                 <div className="text-xs text-[#59554D]">{whenOf(i)}</div>
-                {i.r.reviewNote && <div className="text-xs text-[#B3261E]">Rejected: {i.r.reviewNote}</div>}
+                {i.r.reviewNote && <div className="text-xs text-[#B3261E]">{t('common.rejectedNote', { note: i.r.reviewNote })}</div>}
                 {i.r.cancelledAt && (
                   <div className="text-xs text-[#919191]">
-                    Cancelled{i.r.cancelledBy ? ` by ${i.r.cancelledBy.firstName} ${i.r.cancelledBy.lastName}` : ''}
+                    {t('common.cancelledNote')}
+                    {i.r.cancelledBy ? ` ${t('common.by', { name: `${i.r.cancelledBy.firstName} ${i.r.cancelledBy.lastName}` })}` : ''}
                     {i.r.cancelReason ? `: ${i.r.cancelReason}` : ''}
                   </div>
                 )}
@@ -290,13 +296,13 @@ const History = () => {
               <StatusBadge status={i.r.status} />
               {i.kind === 'leave' && i.r.status === 'APPROVED' && cancelling?.id !== i.r.id && (
                 <Button variant="outline" size="sm" onClick={() => setCancelling(i.r)}>
-                  Cancel leave
+                  {t('appr.cancelLeave')}
                 </Button>
               )}
             </div>
             {i.kind === 'leave' && cancelling?.id === i.r.id && (
               <ReasonForm
-                label="Cancel approved leave"
+                label={t('appr.cancelApproved')}
                 busy={cancel.isPending}
                 error={cancel.error}
                 onSubmit={(r) => cancel.mutate(r)}
@@ -313,6 +319,7 @@ const History = () => {
 type Tab = 'Pending' | 'Team history';
 
 const LeaveApproval = () => {
+  useT();
   const [tab, setTab] = useState<Tab>('Pending');
   const { data } = useQuery({ queryKey: ['approvals', 'pending'], queryFn: approvalsApi.pending });
   const count = (data?.leave.length ?? 0) + (data?.shift.length ?? 0);
@@ -322,9 +329,15 @@ const LeaveApproval = () => {
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h1 className="text-2xl font-bold text-[#2F2F2F]">
-            Approvals{count > 0 && <span className="ml-2 text-base font-medium text-[#357a67]">{count} waiting</span>}
+            {t('appr.title')}
+            {count > 0 && <span className="ml-2 text-base font-medium text-[#357a67]">{t('appr.waiting', { n: count })}</span>}
           </h1>
-          <TabSelector tab={tab} tabMenu={['Pending', 'Team history']} setActiveTab={setTab} />
+          <TabSelector
+            tab={tab}
+            tabMenu={['Pending', 'Team history']}
+            setActiveTab={setTab}
+            labelOf={(k) => t(k === 'Pending' ? 'appr.tabPending' : 'appr.tabHistory')}
+          />
         </div>
         {tab === 'Pending' ? <Pending /> : <History />}
       </div>

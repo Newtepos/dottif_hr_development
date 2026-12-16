@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 type Props = {
   open: boolean;
@@ -13,6 +14,7 @@ type Props = {
 
 /** Asks before an important action such as deactivating an account or cancelling a request. */
 const ConfirmDialog = ({ open, title, message, confirmLabel, destructive, busy, onConfirm, onCancel }: Props) => {
+  const { t } = useT();
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
@@ -21,10 +23,10 @@ const ConfirmDialog = ({ open, title, message, confirmLabel, destructive, busy, 
         <p className="text-sm text-[#59554D] mt-2">{message}</p>
         <div className="flex justify-end gap-2 mt-6">
           <Button variant="outline" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm} disabled={busy}>
-            {busy ? 'Working...' : confirmLabel}
+            {busy ? t('common.working') : confirmLabel}
           </Button>
         </div>
       </div>
