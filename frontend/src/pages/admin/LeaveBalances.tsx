@@ -111,7 +111,7 @@ const ApprovedLeaveRow = ({ userId, year, colSpan }: { userId: number; year: num
   });
   return (
     <tr className="bg-[#FBF9F5]">
-      <td colSpan={colSpan} className="px-4 pb-4 pt-1">
+      <td colSpan={colSpan} className="px-4 pb-4 pt-[18px]">
         <div className="text-xs font-bold text-[#3F3A31] mb-2">{t('bal.approvedTitle', { year: formatYear(year) })}</div>
         {isLoading && <div className="text-sm text-[#919191]">{t('common.loading')}</div>}
         {error && <div className="text-sm text-red-700">{apiErrorMessage(error)}</div>}
