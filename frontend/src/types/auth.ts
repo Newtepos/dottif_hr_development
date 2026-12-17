@@ -1,8 +1,8 @@
 import { t } from '@/i18n';
 
-export type Role = 'EMPLOYEE' | 'SUPERVISOR' | 'ADMIN';
+export type Role = 'EMPLOYEE' | 'SUPERVISOR' | 'ADMIN' | 'CEO';
 
-export const ROLES: Role[] = ['EMPLOYEE', 'SUPERVISOR', 'ADMIN'];
+export const ROLES: Role[] = ['EMPLOYEE', 'SUPERVISOR', 'ADMIN', 'CEO'];
 
 /** Role name in the chosen language. */
 export const roleLabel = (role: Role) => t(`role.${role}`);

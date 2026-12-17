@@ -26,6 +26,8 @@ enum Role {
   EMPLOYEE
   SUPERVISOR
   ADMIN
+  /// Employee who can also view every employee's leave balances (Admin > Leave Balances), read-only.
+  CEO
 }
 
 /// Shared by leave requests and Shift Change credit requests (proposal section 10).
@@ -128,7 +130,8 @@ model LeaveType {
   maxDaysPerYear         Decimal?      @db.Decimal(5, 1)
   requiresReason         Boolean       @default(false)
   allowsAttachment       Boolean       @default(false)
-  /// Attachment becomes mandatory above this many days (Medical: 3). Null = never mandatory.
+  /// Attachment becomes mandatory from this many days up (Medical: 3, so 3 days or more). Null = never mandatory.
+  /// (Column name kept from when the rule was "over"; the check is totalDays >= this value.)
   attachmentRequiredOver Decimal?      @db.Decimal(5, 1)
   /// Future subtypes (e.g. Business > Training) point at their parent type.
   parentId               Int?
@@ -259,7 +262,7 @@ model ShiftChangeRequest {
   @@index([userId, status])
 }
 
-/// Credit issued when a ShiftChangeRequest is approved. Expires one month after approval.
+/// Credit issued when a ShiftChangeRequest is approved. Expires one month after the work date.
 model ShiftCredit {
   id                   Int                @id @default(autoincrement())
   userId               Int

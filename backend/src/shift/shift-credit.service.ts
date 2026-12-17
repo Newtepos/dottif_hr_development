@@ -69,11 +69,15 @@ export class ShiftCreditService implements OnModuleInit, OnModuleDestroy {
     return this.config.get('APP_TIMEZONE', { infer: true });
   }
 
-  /** Valid through the same date next month (company time zone), so it expires at the following midnight. */
-  expiryFor(approvedAt: Date) {
+  /** Last day a credit for extra work done on `workDate` ('YYYY-MM-DD') can be used: the same date next month. */
+  lastValidDayFor(workDate: string) {
     const months = this.config.get('SHIFT_CREDIT_VALID_MONTHS', { infer: true });
-    const lastValidDay = addMonths(dateIn(approvedAt, this.timeZone), months);
-    return startOfDayIn(addDays(lastValidDay, 1), this.timeZone);
+    return addMonths(workDate, months);
+  }
+
+  /** Counted from the work date, not the approval date; expires at the midnight after the last valid day (company time zone). */
+  expiryFor(workDate: string) {
+    return startOfDayIn(addDays(this.lastValidDayFor(workDate), 1), this.timeZone);
   }
 
   toView(c: CreditRow, now = new Date()) {
@@ -222,7 +226,7 @@ export class ShiftCreditService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Approved Shift Change request: the credit is created and becomes Available. */
-  async issue(tx: Tx, request: { id: number; userId: number; hours: Prisma.Decimal }, actorId: number) {
+  async issue(tx: Tx, request: { id: number; userId: number; hours: Prisma.Decimal; workDate: Date }, actorId: number) {
     const issuedAt = new Date();
     const credit = await tx.shiftCredit.create({
       data: {
@@ -231,7 +235,7 @@ export class ShiftCreditService implements OnModuleInit, OnModuleDestroy {
         hours: request.hours,
         status: CreditStatus.AVAILABLE,
         issuedAt,
-        expiresAt: this.expiryFor(issuedAt),
+        expiresAt: this.expiryFor(request.workDate.toISOString().slice(0, 10)),
       },
     });
     await tx.balanceTransaction.create({
@@ -272,7 +276,7 @@ export class ShiftCreditService implements OnModuleInit, OnModuleDestroy {
         SET "reservedHours" = "reservedHours" + ${take}, "updatedAt" = now()
         WHERE id = ${c.id} AND "userId" = ${args.userId} AND status = 'AVAILABLE' AND "expiresAt" > now()
           AND hours - "reservedHours" - "usedHours" >= ${take}`;
-      if (changed !== 1) throw new ConflictException('Your credits changed while submitting. Please try again.');
+      if (changed !== 1) throw new ConflictException('Your Shift Change Credits changed while submitting. Please try again.');
       await tx.shiftCreditUsage.create({ data: { creditId: c.id, leaveRequestId: args.leaveRequestId, hours: take } });
       await tx.balanceTransaction.create({
         data: {
@@ -338,10 +342,10 @@ export class ShiftCreditService implements OnModuleInit, OnModuleDestroy {
   async cancelCredit(admin: AuthUser, creditId: number, reason: string) {
     await this.prisma.$transaction(async (tx) => {
       const c = await tx.shiftCredit.findUnique({ where: { id: creditId } });
-      if (!c) throw new NotFoundException('Credit not found');
-      if (c.status === CreditStatus.CANCELLED) throw new BadRequestException('This credit is already cancelled');
+      if (!c) throw new NotFoundException('Shift Change Credit not found');
+      if (c.status === CreditStatus.CANCELLED) throw new BadRequestException('This Shift Change Credit is already cancelled');
       if (Number(c.reservedHours) > 0) {
-        throw new BadRequestException('This credit is held by a pending leave request. Resolve that request first.');
+        throw new BadRequestException('This Shift Change Credit is held by a pending leave request. Resolve that request first.');
       }
       const live = c.expiresAt > new Date();
       const remaining = live ? Number(c.hours) - Number(c.usedHours) : 0;

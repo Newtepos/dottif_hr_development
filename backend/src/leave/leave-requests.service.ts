@@ -138,7 +138,7 @@ export class LeaveRequestsService {
 
     if (this.attachmentRequired(type, count.totalDays) && !file) {
       throw new BadRequestException(
-        `${type.name} longer than ${Number(type.attachmentRequiredOver)} days needs a supporting document`,
+        `${type.name} of ${Number(type.attachmentRequiredOver)} days or more needs a supporting document`,
       );
     }
 
@@ -462,7 +462,7 @@ export class LeaveRequestsService {
   // ------------------------------------------------------------------------------------------
 
   private attachmentRequired(type: { attachmentRequiredOver: Prisma.Decimal | null }, totalDays: number) {
-    return type.attachmentRequiredOver !== null && totalDays > Number(type.attachmentRequiredOver);
+    return type.attachmentRequiredOver !== null && totalDays >= Number(type.attachmentRequiredOver);
   }
 
   private async validate(user: AuthUser, input: LeaveRequestInput, strict: boolean) {

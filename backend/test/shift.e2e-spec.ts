@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { App } from 'supertest/types.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp, loginAs } from './app-factory.js';
+import { daysAgo, plusOneMonth } from './test-dates.js';
 
 type Agent = Awaited<ReturnType<typeof loginAs>>;
 type Credit = { id: number; status: string; hours: number; reservedHours: number; usedHours: number; availableHours: number; validUntil: string; expiringSoon: boolean };
@@ -52,15 +53,17 @@ describe('Shift Change requests and credits (e2e)', () => {
   });
 
   it('validates claims: half-hour steps, worked dates only, no duplicates', async () => {
-    await claim(newhire, '2026-11-02', 2.25).expect(400);
+    await claim(newhire, daysAgo(2), 2.25).expect(400);
     await claim(newhire, '2099-01-01', 2).expect(400); // future
     await claim(newhire, '2026-07-01', 2).expect(400); // before start date (15 Jul 2026)
-    await claim(newhire, '2026-11-02', 3, 'Release night').expect(201);
-    await claim(newhire, '2026-11-02', 1).expect(400); // same day again
+    const stale = await claim(newhire, daysAgo(40), 2).expect(400); // its credit would already have expired
+    expect(stale.body.message).toContain('already have expired');
+    await claim(newhire, daysAgo(2), 3, 'Release night').expect(201);
+    await claim(newhire, daysAgo(2), 1).expect(400); // same day again
   });
 
   it('only the assigned supervisor can approve, never the employee', async () => {
-    const res = await claim(junior, '2026-11-03', 4).expect(201);
+    const res = await claim(junior, daysAgo(3), 4).expect(201);
     const id = res.body.request.id;
     await junior.post(`/api/shift-change-requests/${id}/approve`).expect(403);
     await admin.post(`/api/shift-change-requests/${id}/approve`).expect(403); // admin is not junior's supervisor
@@ -70,31 +73,27 @@ describe('Shift Change requests and credits (e2e)', () => {
     expect((await credits(junior)).credits).toHaveLength(0);
   });
 
-  it('issues a credit on approval, valid for one month', async () => {
+  it('issues a credit on approval, valid for one month from the work date', async () => {
     const pending = await supervisor.get('/api/shift-change-requests/team/pending').expect(200);
-    const req = pending.body.requests.find((r: { workDate: string }) => r.workDate === '2026-11-02');
+    const req = pending.body.requests.find((r: { workDate: string }) => r.workDate === daysAgo(2));
     await supervisor.post(`/api/shift-change-requests/${req.id}/approve`).expect(200);
     const body = await credits(newhire);
     expect(body.availableHours).toBe(3);
     const c: Credit = body.credits[0];
     expect(c.status).toBe('AVAILABLE');
-    // Approved today (company time zone): valid through the same date next month.
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
-    const [y, m, d] = today.split('-').map(Number);
-    const next = new Date(Date.UTC(y, m, 1));
-    const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
-    expect(c.validUntil).toBe(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`);
+    // Counted from the work date (not the approval date): valid through the same date next month.
+    expect(c.validUntil).toBe(plusOneMonth(daysAgo(2)));
   });
 
   it('employees cancel their own pending claims only', async () => {
-    const res = await claim(newhire, '2026-11-04', 1).expect(201);
+    const res = await claim(newhire, daysAgo(4), 1).expect(201);
     await junior.post(`/api/shift-change-requests/${res.body.request.id}/cancel`).send({}).expect(403);
     const ok = await newhire.post(`/api/shift-change-requests/${res.body.request.id}/cancel`).send({}).expect(200);
     expect(ok.body.request.status).toBe('CANCELLED');
   });
 
   it('Shift Change Leave reserves credits, soonest expiry first, and cancelling releases them', async () => {
-    await earn(newhire, '2026-11-05', 4); // newhire now has 3 + 4 = 7 hours
+    await earn(newhire, daysAgo(5), 4); // newhire now has 3 + 4 = 7 hours
     // 1 day = 8 hours: not enough
     const short = await newhire
       .post('/api/leave-requests/preview')
@@ -191,7 +190,7 @@ describe('Shift Change requests and credits (e2e)', () => {
   });
 
   it('admins see credit totals and can cancel a credit with a reason', async () => {
-    const credit = await earn(newhire, '2026-11-06', 2);
+    const credit = await earn(newhire, daysAgo(6), 2);
     await newhire.get('/api/shift-credits').expect(403);
     const overview = await admin.get('/api/shift-credits').expect(200);
     const row = overview.body.employees.find((e: { firstName: string }) => e.firstName === 'Ploy');

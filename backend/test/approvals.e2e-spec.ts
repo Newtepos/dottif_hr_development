@@ -3,6 +3,7 @@ import { App } from 'supertest/types.js';
 import { MailService } from '../src/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp, loginAs } from './app-factory.js';
+import { daysAgo } from './test-dates.js';
 
 type Agent = Awaited<ReturnType<typeof loginAs>>;
 type Balance = { leaveType: { code: string }; reservedDays: number; usedDays: number; availableDays: number };
@@ -116,10 +117,10 @@ describe('Approvals and email (e2e)', () => {
   });
 
   it('Shift Change Leave: approval uses the credit hours; supervisor cancel restores them', async () => {
-    const claim = await senior.post('/api/shift-change-requests').send({ workDate: '2026-11-20', hours: 8 }).expect(201);
+    const claim = await senior.post('/api/shift-change-requests').send({ workDate: daysAgo(12), hours: 8 }).expect(201);
     expect(lastMail().subject).toBe('New Shift Change claim from Suda Senior');
     await supervisor.post(`/api/shift-change-requests/${claim.body.request.id}/approve`).expect(200);
-    expect(lastMail().text).toContain('Credit valid until');
+    expect(lastMail().text).toContain('Shift Change Credit valid until');
 
     const leave = await submit(senior, { leaveTypeId: types.SHIFT_CHANGE, startDate: '2027-09-20', endDate: '2027-09-20' }).expect(201);
     await supervisor.post(`/api/leave-requests/${leave.body.request.id}/approve`).expect(200);

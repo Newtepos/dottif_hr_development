@@ -1,7 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
-import { addDays } from '../common/today.js';
 import { Prisma, RequestStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationService } from '../mail/notification.service.js';
@@ -57,7 +56,10 @@ export class ShiftChangeService {
   async create(user: AuthUser, input: ShiftChangeInput) {
     const today = this.credits.today();
     if (input.workDate > today) throw new BadRequestException('You can only claim hours you have already worked');
-    if (input.workDate < addDays(today, -365)) throw new BadRequestException('The work date is too far in the past');
+    if (this.credits.lastValidDayFor(input.workDate) < today) {
+      // The credit counts from the work date, so it would already have expired.
+      throw new BadRequestException(`Hours worked on ${input.workDate} can no longer be claimed: the Shift Change Credit would already have expired`);
+    }
     const profile = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { startDate: true } });
     if (input.workDate < day(profile.startDate)) {
       throw new BadRequestException('The work date is before your employment start date');
@@ -153,10 +155,10 @@ export class ShiftChangeService {
     return this.get(user, id);
   }
 
-  /** The assigned supervisor approves: a credit is issued, valid for one month. */
+  /** The assigned supervisor approves: a credit is issued, valid for one month from the work date. */
   async approve(actor: AuthUser, id: number) {
     await this.prisma.$transaction(async (tx) => {
-      const r = await tx.shiftChangeRequest.findUnique({ where: { id }, select: { id: true, userId: true, hours: true } });
+      const r = await tx.shiftChangeRequest.findUnique({ where: { id }, select: { id: true, userId: true, hours: true, workDate: true } });
       if (!r) throw new NotFoundException('Request not found');
       await this.access.assertSupervisorOf(actor, r.userId);
       const updated = await tx.shiftChangeRequest.updateMany({

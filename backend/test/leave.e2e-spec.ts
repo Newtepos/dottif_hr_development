@@ -89,8 +89,8 @@ describe('Leave requests and balances (e2e)', () => {
     await submit(senior, { leaveTypeId: types.BUSINESS, startDate: '2027-02-01', endDate: '2027-02-01', reason: 'Bank visit' }).expect(201);
   });
 
-  it('Medical Leave over 3 days needs a PNG, JPEG or PDF document', async () => {
-    const fields = { leaveTypeId: types.MEDICAL, startDate: '2027-06-07', endDate: '2027-06-10', reason: 'Flu' }; // 4 days
+  it('Medical Leave of 3 days or more needs a PNG, JPEG or PDF document', async () => {
+    const fields = { leaveTypeId: types.MEDICAL, startDate: '2027-06-07', endDate: '2027-06-09', reason: 'Flu' }; // 3 days (Mon-Wed)
     const missing = await submit(senior, fields).expect(400);
     expect(missing.body.message).toContain('needs a supporting document');
     const wrongType = await submit(senior, fields, { buf: Buffer.from('hello'), name: 'note.pdf' }).expect(400);
@@ -107,8 +107,9 @@ describe('Leave requests and balances (e2e)', () => {
     await junior.get(url).expect(403); // another employee
     await admin.get(url).expect(200);
 
-    // 3 days or fewer: optional, PNG accepted
+    // Fewer than 3 days: optional, PNG accepted
     await submit(senior, { leaveTypeId: types.MEDICAL, startDate: '2027-06-14', endDate: '2027-06-14' }, { buf: PNG, name: 'x.png' }).expect(201);
+    await submit(senior, { leaveTypeId: types.MEDICAL, startDate: '2027-06-15', endDate: '2027-06-16', reason: 'Cold' }).expect(201); // 2 days, no file
   });
 
   it('Annual Leave takes no attachment; Shift Change Leave waits for Stage 4', async () => {

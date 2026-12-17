@@ -19,7 +19,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/my-requests', label: 'nav.myRequests' },
   { to: '/leave-approval', label: 'nav.approvals', roles: ['SUPERVISOR', 'ADMIN'] },
   { to: '/admin/employees', label: 'nav.employees', roles: ['ADMIN'] },
-  { to: '/admin/leave-balances', label: 'nav.leaveBalances', roles: ['ADMIN'] },
+  { to: '/admin/leave-balances', label: 'nav.leaveBalances', roles: ['ADMIN', 'CEO'] },
   { to: '/admin/shift-credits', label: 'nav.shiftCredits', roles: ['ADMIN'] },
   { to: '/admin/holidays', label: 'nav.holidays', roles: ['ADMIN'] },
   { to: '/admin/audit-log', label: 'nav.auditLog', roles: ['ADMIN'] },

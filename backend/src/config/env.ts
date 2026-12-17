@@ -16,7 +16,7 @@ export const envSchema = z.object({
   APP_TIMEZONE: z.string().default('Asia/Bangkok'),
   /** Shift Change: credit hours that make one day of Shift Change Leave (half a day = half of this). */
   SHIFT_HOURS_PER_DAY: z.coerce.number().positive().default(8),
-  /** Shift Change: months a credit stays valid after the supervisor approves it. */
+  /** Shift Change: months a credit stays valid, counted from the date the extra work was done. */
   SHIFT_CREDIT_VALID_MONTHS: z.coerce.number().int().positive().default(1),
 
   /**

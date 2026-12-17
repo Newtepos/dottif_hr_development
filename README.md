@@ -54,7 +54,7 @@ Sessions use an httpOnly cookie that lasts 8 hours. Deactivated users are signed
 - Weekends and the public holidays on the **Holidays** page are not counted. A request can't start or end on one.
 - Half days: a single day can be a morning or an afternoon. In a range, the first day can be an afternoon and the last day a morning.
 - Annual Leave: 6 days a year, or 8 once someone has 3 full years of service on 1 January. In the year someone joins: `floor(6 × (12 − start month) / 12)`.
-- Business Leave: up to 6 days a year, and a reason is required. Medical Leave: up to 30 days, with an attachment required over 3 days (PNG, JPEG or PDF, max 5 MB).
+- Business Leave: up to 6 days a year, and a reason is required. Medical Leave: up to 30 days, with an attachment required for 3 days or more (PNG, JPEG or PDF, max 5 MB).
 - Days are reserved as soon as a request is submitted, so pending requests can't overspend a balance. Cancelling a pending request gives the days back.
 - Balances for a year are created automatically the first time they're needed. Admins can also create them for everyone with **Allocate**.
 - Every balance change is kept in a history (allocation, reserve, release, use, adjustment with reason) on the **Leave Balances** page.
@@ -62,7 +62,7 @@ Sessions use an httpOnly cookie that lasts 8 hours. Deactivated users are signed
 ## Shift Change credits (Stage 4)
 
 - Employees claim extra hours worked (Request Leave → **Shift Change** tab): a past work date, 0.5 to 24 hours in 0.5 steps, optional details.
-- When the assigned supervisor approves, a credit is issued. It's valid through the same date next month (`SHIFT_CREDIT_VALID_MONTHS`), then expires automatically.
+- When the assigned supervisor approves, a credit is issued. It's valid through the same date next month, counted from the day the extra work was done (`SHIFT_CREDIT_VALID_MONTHS`), then expires automatically. Hours whose credit would already have expired can't be claimed.
 - **Shift Change Leave** is paid in credit hours: 8 hours = 1 day, 4 hours = half a day (`SHIFT_HOURS_PER_DAY`). Credits that expire soonest are used first, unless the employee ticks specific credits.
 - Submitting holds (reserves) the hours. Cancelling or rejecting gives them back, unless the credit has expired in the meantime. A credit that expires while held is still used if the leave is approved.
 - Admins see everyone's credits and each credit's history on **Shift Credits**, and can cancel a credit with a reason.

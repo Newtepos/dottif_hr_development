@@ -54,7 +54,7 @@ function App() {
             />
             <Route
               path="/admin/leave-balances"
-              element={<ProtectedRoute roles={['ADMIN']}><LeaveBalances /></ProtectedRoute>}
+              element={<ProtectedRoute roles={['ADMIN', 'CEO']}><LeaveBalances /></ProtectedRoute>}
             />
             <Route
               path="/admin/holidays"

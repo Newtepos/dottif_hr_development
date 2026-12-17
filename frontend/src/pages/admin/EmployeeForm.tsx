@@ -24,7 +24,7 @@ const schema = z.object({
   email: z.string().trim().email('form.validEmail'),
   position: z.string().trim(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'form.required'),
-  role: z.enum(['EMPLOYEE', 'SUPERVISOR', 'ADMIN']),
+  role: z.enum(['EMPLOYEE', 'SUPERVISOR', 'ADMIN', 'CEO']),
   supervisorId: z.string(),
   password: z.string(),
 });

@@ -8,10 +8,10 @@ import { formatLeaveAmount, formatRange, leaveTypeName, statusLabel, toIsoDay } 
 import { dateLocale, t, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-/** Weekday names Monday to Sunday in the chosen language (5 Jan 1970 was a Monday): Mon Tue ... / จ อ ... */
+/** Weekday names Sunday to Saturday in the chosen language (4 Jan 1970 was a Sunday): Sun Mon ... / อา จ ... */
 const weekdayNames = () =>
   Array.from({ length: 7 }, (_, i) =>
-    new Date(Date.UTC(1970, 0, 5 + i)).toLocaleDateString(dateLocale(), {
+    new Date(Date.UTC(1970, 0, 4 + i)).toLocaleDateString(dateLocale(), {
       weekday: dateLocale() === 'th-TH' ? 'narrow' : 'short',
       timeZone: 'UTC',
     }),
@@ -69,10 +69,10 @@ const LeaveCalendar = () => {
   const [showClosed, setShowClosed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
-  // 6 weeks starting on the Monday on or before the 1st.
+  // 6 weeks starting on the Sunday on or before the 1st.
   const days = useMemo(() => {
     const first = utc(month.y, month.m, 1);
-    const offset = (first.getUTCDay() + 6) % 7;
+    const offset = first.getUTCDay();
     const start = addDays(isoOf(first), -offset);
     return Array.from({ length: 42 }, (_, i) => addDays(start, i));
   }, [month]);

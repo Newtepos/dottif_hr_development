@@ -77,12 +77,12 @@ export class NotificationService {
       });
       const hours = Number(r.hours);
       const rows: [string, string][] = [
-        ['Request type', 'Shift Change credit'],
+        ['Request type', 'Shift Change Credit'],
         ['Work date', `${fmtDay(r.workDate)} · ${hours} ${hours === 1 ? 'hour' : 'hours'}`],
       ];
       if (r.details) rows.push(['Details', r.details]);
       if (event === 'APPROVED' && r.credit) {
-        rows.push(['Credit valid until', fmtDay(new Date(r.credit.expiresAt.getTime() - 1))]);
+        rows.push(['Shift Change Credit valid until', fmtDay(new Date(r.credit.expiresAt.getTime() - 1))]);
       }
       this.dispatch(event, r.user, r.user.supervisor, {
         kind: 'Shift Change claim',

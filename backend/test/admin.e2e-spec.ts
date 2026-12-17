@@ -3,6 +3,7 @@ import { App } from 'supertest/types.js';
 import { LeaveBalanceService } from '../src/leave/leave-balance.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp, loginAs } from './app-factory.js';
+import { daysAgo } from './test-dates.js';
 
 type Agent = Awaited<ReturnType<typeof loginAs>>;
 
@@ -26,15 +27,30 @@ describe('Dashboard, audit log and yearly reset (e2e)', () => {
   });
 
   it('dashboard shows balances, credits and pending requests; team info only for supervisors', async () => {
-    await junior.post('/api/shift-change-requests').send({ workDate: '2026-11-25', hours: 1.5 }).expect(201);
+    await junior.post('/api/shift-change-requests').send({ workDate: daysAgo(10), hours: 1.5 }).expect(201);
     const res = await junior.get('/api/dashboard').expect(200);
     expect(res.body.balances.map((b: { leaveType: { code: string } }) => b.leaveType.code)).toContain('ANNUAL');
     expect(res.body.credits).toHaveProperty('availableHours');
-    expect(res.body.pending.shift.some((r: { workDate: string }) => r.workDate === '2026-11-25')).toBe(true);
+    expect(res.body.pending.shift.some((r: { workDate: string }) => r.workDate === daysAgo(10))).toBe(true);
     expect(res.body.team).toBeNull();
 
     const sup = await supervisor.get('/api/dashboard').expect(200);
     expect(sup.body.team.pendingApprovals).toBeGreaterThan(0);
+  });
+
+  it('CEO views every leave balance and its history, but cannot allocate or adjust', async () => {
+    const ceo = await loginAs(app, 'ceo@dottif.local');
+    const year = new Date().getFullYear();
+    const overview = await ceo.get(`/api/leave-balances?year=${year}`).expect(200);
+    expect(overview.body.employees.length).toBeGreaterThan(0);
+    const balance = overview.body.employees.flatMap((e: { balances: { id: number }[] }) => e.balances)[0];
+    await ceo.get(`/api/leave-balances/${balance.id}/transactions`).expect(200);
+    await ceo.post('/api/leave-balances/allocate').send({ year }).expect(403);
+    await ceo.post(`/api/leave-balances/${balance.id}/adjust`).send({ days: 1, reason: 'Bonus day' }).expect(403);
+    // Nothing else from the Admin menu
+    await ceo.get('/api/users').expect(403);
+    await ceo.get('/api/audit-logs').expect(403);
+    await junior.get(`/api/leave-balances?year=${year}`).expect(403);
   });
 
   it('audit log is admin-only, filterable and paged', async () => {

@@ -21,8 +21,8 @@ export class LeaveBalancesController {
     return { year, balances: await this.balances.forUser(user.id, year) };
   }
 
-  /** Admin: every active employee's balances for a year. */
-  @Roles(Role.ADMIN)
+  /** Admin and CEO (view only): every active employee's balances for a year. */
+  @Roles(Role.ADMIN, Role.CEO)
   @Get()
   async overview(@Query(new ZodValidationPipe(yearQuerySchema)) q: YearQuery) {
     const year = q.year ?? this.balances.currentYear();
@@ -37,7 +37,8 @@ export class LeaveBalancesController {
     return this.balances.allocateYearForAll(body.year);
   }
 
-  @Roles(Role.ADMIN)
+  /** Admin and CEO (view only): a balance's history. */
+  @Roles(Role.ADMIN, Role.CEO)
   @Get(':id/transactions')
   async transactions(@Param('id', IdPipe) id: number) {
     return { transactions: await this.balances.transactions(id) };

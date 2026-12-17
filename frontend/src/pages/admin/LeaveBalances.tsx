@@ -10,12 +10,14 @@ import type { Balance } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
 import { formatDateTime, formatDay, leaveTypeName } from '@/utils/format';
 import { formatYear, tOr, useT } from '@/i18n';
+import { useStore } from '@/store';
 
 const TYPE_COLUMNS = ['ANNUAL', 'BUSINESS', 'MEDICAL'] as const;
 
 type Selected = { employee: EmployeeBalances; balance: Balance };
 
-const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () => void }) => {
+/** Balance history, plus the adjust form unless `readOnly` (CEO: view only). */
+const AdjustDialog = ({ selected, onClose, readOnly }: { selected: Selected; onClose: () => void; readOnly: boolean }) => {
   const { t } = useT();
   const queryClient = useQueryClient();
   const [days, setDays] = useState('');
@@ -51,6 +53,13 @@ const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () =
           <b>{balance.availableDays}</b>
         </p>
 
+        {readOnly ? (
+          <div className="flex justify-end mt-5">
+            <Button variant="outline" onClick={onClose}>
+              {t('common.close')}
+            </Button>
+          </div>
+        ) : (
         <div className="grid gap-3 mt-5">
           <div className="grid gap-1.5">
             <Label className="text-xs font-bold">{t('bal.adjustLabel')}</Label>
@@ -71,6 +80,7 @@ const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () =
             </Button>
           </div>
         </div>
+        )}
 
         <h3 className="text-sm font-bold text-[#2F2F2F] mt-6">{t('common.history')}</h3>
         <div className="mt-2 border border-[#F0ECE4] rounded-lg divide-y divide-[#F0ECE4] text-sm">
@@ -106,6 +116,8 @@ const LeaveBalances = () => {
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [selected, setSelected] = useState<Selected | null>(null);
+  // Only admins can allocate or adjust; the CEO sees the same page read-only (the API enforces this too).
+  const canEdit = useStore((s) => s.user?.role === 'ADMIN');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['balance-overview', year],
@@ -123,7 +135,7 @@ const LeaveBalances = () => {
         <div>
           <h1 className="text-2xl font-bold text-[#2F2F2F]">{t('bal.title')}</h1>
           <p className="text-sm text-[#59554D]">
-            {t('bal.intro')}
+            {t(canEdit ? 'bal.intro' : 'bal.introView')}
           </p>
         </div>
         <div className="flex gap-2">
@@ -139,9 +151,11 @@ const LeaveBalances = () => {
               ))}
             </SelectContent>
           </Select>
-          <Button variant="outline" onClick={() => allocate.mutate()} disabled={allocate.isPending}>
-            {t('bal.allocate', { year: formatYear(year) })}
-          </Button>
+          {canEdit && (
+            <Button variant="outline" onClick={() => allocate.mutate()} disabled={allocate.isPending}>
+              {t('bal.allocate', { year: formatYear(year) })}
+            </Button>
+          )}
         </div>
       </div>
       {allocate.isSuccess && (
@@ -221,6 +235,7 @@ const LeaveBalances = () => {
                 ?.balances.find((b) => b.id === selected.balance.id) ?? selected.balance,
           }}
           onClose={() => setSelected(null)}
+          readOnly={!canEdit}
         />
       )}
     </div>

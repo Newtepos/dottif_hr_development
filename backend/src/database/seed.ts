@@ -115,6 +115,21 @@ async function main() {
     },
   });
 
+  // CEO: own leave like an employee, plus a view-only Admin > Leave Balances page.
+  const ceo = await prisma.user.upsert({
+    where: { email: 'ceo@dottif.local' },
+    update: {},
+    create: {
+      email: 'ceo@dottif.local',
+      passwordHash,
+      firstName: 'Chaiwat',
+      lastName: 'CEO',
+      position: 'Chief Executive Officer',
+      startDate: new Date('2018-01-01'),
+      role: Role.CEO,
+    },
+  });
+
   const employees = [
     // Over 3 years of service on 1 Jan: 8 days of Annual Leave
     {
@@ -156,7 +171,7 @@ async function main() {
     });
   }
   console.log(
-    `Users: ${admin.email}, ${supervisor.email}, ${employees.map((e) => e.email).join(', ')}`,
+    `Users: ${admin.email}, ${ceo.email}, ${supervisor.email}, ${employees.map((e) => e.email).join(', ')}`,
   );
   // Leave entitlements are allocated by the yearly allocation job (Stage 3), not seeded.
 }
