@@ -205,6 +205,9 @@ export const en = {
 
   // Leave calendar
   'cal.title': 'My leave calendar',
+  'cal.titleOf': 'Leave calendar of',
+  'cal.pickEmployee': 'Show the leave calendar of',
+  'cal.me': '{name} (me)',
   'cal.prev': 'Previous month',
   'cal.next': 'Next month',
   'cal.today': 'Today',

@@ -59,6 +59,29 @@ describe('Dashboard, audit log and yearly reset (e2e)', () => {
     await junior.get(`/api/leave-balances?year=${year}`).expect(403);
   });
 
+  it('Home calendar: admin and CEO see everyone, supervisors their team, employees only themselves', async () => {
+    const ceo = await loginAs(app, 'ceo@dottif.local');
+    const names = async (agent: Agent) =>
+      ((await agent.get('/api/leave-requests/calendar/people').expect(200)).body.people as { firstName: string }[]).map((p) => p.firstName);
+    const everyone = await names(admin);
+    expect(everyone).toEqual(await names(ceo));
+    expect(everyone).toEqual(expect.arrayContaining(['System', 'Somchai', 'Niran', 'Chaiwat']));
+    const team = await names(supervisor);
+    expect(team).toEqual(expect.arrayContaining(['Niran', 'Ploy', 'Somchai', 'Suda']));
+    expect(team).not.toContain('System');
+    expect(team).not.toContain('Chaiwat');
+    expect(await names(junior)).toEqual(['Niran']);
+
+    const people = (await admin.get('/api/leave-requests/calendar/people').expect(200)).body.people as { id: number; firstName: string }[];
+    const id = (name: string) => people.find((p) => p.firstName === name)!.id;
+    const niran = await supervisor.get(`/api/leave-requests/calendar/${id('Niran')}`).expect(200);
+    expect(niran.body.requests.every((r: { reason: string | null; attachments: unknown[] }) => r.reason === null && r.attachments.length === 0)).toBe(true);
+    await ceo.get(`/api/leave-requests/calendar/${id('Niran')}`).expect(200);
+    await supervisor.get(`/api/leave-requests/calendar/${id('System')}`).expect(403); // not on their team
+    await junior.get(`/api/leave-requests/calendar/${id('Suda')}`).expect(403);
+    await junior.get(`/api/leave-requests/calendar/${id('Niran')}`).expect(200); // themselves
+  });
+
   it('audit log is admin-only, filterable and paged', async () => {
     await junior.get('/api/audit-logs').expect(403);
     const all = await admin.get('/api/audit-logs?pageSize=5').expect(200);

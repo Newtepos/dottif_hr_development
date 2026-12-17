@@ -67,6 +67,18 @@ export class LeaveRequestsController {
     return { requests: await this.leave.listMine(user, q.status) };
   }
 
+  /** Home calendar: people the signed-in user may view, themselves included. */
+  @Get('leave-requests/calendar/people')
+  async calendarPeople(@CurrentUser() user: AuthUser) {
+    return { people: await this.leave.calendarPeople(user) };
+  }
+
+  /** Home calendar: one person's leave. Admin and CEO: anyone; supervisors: their team; everyone: themselves. */
+  @Get('leave-requests/calendar/:userId')
+  async calendarFor(@CurrentUser() user: AuthUser, @Param('userId', IdPipe) userId: number) {
+    return { requests: await this.leave.calendarFor(user, userId) };
+  }
+
   @Get('leave-requests/:id')
   async get(@CurrentUser() user: AuthUser, @Param('id', IdPipe) id: number) {
     return { request: await this.leave.get(user, id) };

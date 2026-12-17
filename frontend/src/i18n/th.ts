@@ -204,6 +204,9 @@ export const th: Record<TranslationKey, string> = {
 
   // Leave calendar
   'cal.title': 'ปฏิทินการลาของฉัน',
+  'cal.titleOf': 'ปฏิทินการลาของ',
+  'cal.pickEmployee': 'ดูปฏิทินการลาของ',
+  'cal.me': '{name} (ฉัน)',
   'cal.prev': 'เดือนก่อนหน้า',
   'cal.next': 'เดือนถัดไป',
   'cal.today': 'วันนี้',

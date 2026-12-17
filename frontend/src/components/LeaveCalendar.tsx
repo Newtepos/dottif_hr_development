@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { leaveApi } from '@/api/leave';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useStore } from '@/store';
 import StatusBadge from '@/components/StatusBadge';
 import type { Holiday, LeaveRequest, RequestStatus } from '@/types/leave';
 import { formatLeaveAmount, formatRange, leaveTypeName, statusLabel, toIsoDay } from '@/utils/format';
@@ -78,9 +80,14 @@ const LeaveCalendar = () => {
   }, [month]);
   const monthPrefix = `${month.y}-${String(month.m + 1).padStart(2, '0')}`;
 
+  // Admin and CEO can switch to anyone's calendar, supervisors to their team's; others only see their own.
+  const me = useStore((s) => s.user?.id);
+  const [viewUserId, setViewUserId] = useState<number | null>(null);
+  const { data: people = [] } = useQuery({ queryKey: ['calendar-people'], queryFn: leaveApi.calendarPeople });
+  const viewingOther = viewUserId !== null && viewUserId !== me;
   const { data: requests = [], isLoading } = useQuery({
-    queryKey: ['my-requests', 'calendar'],
-    queryFn: () => leaveApi.mine(),
+    queryKey: viewingOther ? ['calendar-of', viewUserId] : ['my-requests', 'calendar'],
+    queryFn: () => (viewingOther ? leaveApi.calendarFor(viewUserId) : leaveApi.mine()),
   });
 
   const years = [...new Set([days[0].slice(0, 4), days[41].slice(0, 4)].map(Number))];
@@ -131,7 +138,29 @@ const LeaveCalendar = () => {
   return (
     <section className="bg-white rounded-xl border border-[#E5E0D6] p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="font-semibold text-[#2F2F2F]">{t('cal.title')}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold text-[#2F2F2F]">{viewingOther ? t('cal.titleOf') : t('cal.title')}</h2>
+          {people.length > 1 && (
+            <Select
+              value={String(viewUserId ?? me ?? '')}
+              onValueChange={(v) => {
+                setSelected(null);
+                setViewUserId(Number(v));
+              }}
+            >
+              <SelectTrigger className="h-8 w-[220px] bg-white text-sm" aria-label={t('cal.pickEmployee')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {people.map((p) => (
+                  <SelectItem key={p.id} value={String(p.id)}>
+                    {p.id === me ? t('cal.me', { name: `${p.firstName} ${p.lastName}` }) : `${p.firstName} ${p.lastName}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
         <div className="flex items-center gap-1">
           <button
             type="button"

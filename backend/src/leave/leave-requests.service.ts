@@ -256,6 +256,43 @@ export class LeaveRequestsService {
     return rows.map(toLeaveView);
   }
 
+  /** Who sees everyone on the Home leave calendar; everybody else sees themselves and their own team. */
+  private seesEveryCalendar(actor: AuthUser) {
+    return actor.role === 'ADMIN' || actor.role === 'CEO';
+  }
+
+  /** People whose leave calendar `actor` may open: themselves, plus everyone (admin, CEO) or their own team. */
+  async calendarPeople(actor: AuthUser) {
+    return this.prisma.user.findMany({
+      where: this.seesEveryCalendar(actor)
+        ? { isActive: true }
+        : { isActive: true, OR: [{ id: actor.id }, { supervisorId: actor.id }] },
+      select: { id: true, firstName: true, lastName: true, position: true },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    });
+  }
+
+  /**
+   * Another person's leave for the Home calendar: dates, type and status only.
+   * Reasons, notes and attachments stay on the request itself.
+   */
+  async calendarFor(actor: AuthUser, userId: number) {
+    if (userId !== actor.id && !this.seesEveryCalendar(actor)) {
+      const employee = await this.prisma.user.findUnique({ where: { id: userId }, select: { supervisorId: true } });
+      if (!employee || employee.supervisorId !== actor.id) {
+        throw new ForbiddenException('You do not have access to this employee');
+      }
+    }
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: { userId },
+      select: leaveRequestSelect,
+      orderBy: [{ createdAt: 'desc' }],
+    });
+    return rows.map(toLeaveView).map((r) =>
+      userId === actor.id ? r : { ...r, reason: null, reviewNote: null, cancelReason: null, attachments: [] },
+    );
+  }
+
   /** The employee, their assigned supervisor and administrators can open a request. */
   async get(actor: AuthUser, id: number) {
     const row = await this.prisma.leaveRequest.findUnique({ where: { id }, select: leaveRequestSelect });

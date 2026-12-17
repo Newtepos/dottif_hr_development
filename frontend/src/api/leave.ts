@@ -23,6 +23,8 @@ export type EmployeeBalances = {
   balances: Balance[];
 };
 
+export type CalendarPerson = { id: number; firstName: string; lastName: string; position: string | null };
+
 /** An approved leave request as listed under an employee on Leave Balances (Admin and CEO). */
 export type ApprovedLeave = {
   id: number;
@@ -65,6 +67,11 @@ export const leaveApi = {
   },
   mine: async (status?: RequestStatus) =>
     (await axiosInstance.get<{ requests: LeaveRequest[] }>('/leave-requests/mine', { params: { status } })).data.requests,
+  /** Home calendar: people whose leave the signed-in user may view (themselves included). */
+  calendarPeople: async () =>
+    (await axiosInstance.get<{ people: CalendarPerson[] }>('/leave-requests/calendar/people')).data.people,
+  calendarFor: async (userId: number) =>
+    (await axiosInstance.get<{ requests: LeaveRequest[] }>(`/leave-requests/calendar/${userId}`)).data.requests,
   cancel: async (id: number, reason?: string) =>
     (await axiosInstance.post<{ request: LeaveRequest }>(`/leave-requests/${id}/cancel`, { reason })).data.request,
   attachmentUrl: (requestId: number, attachmentId: number) => `/api/leave-requests/${requestId}/attachments/${attachmentId}`,
