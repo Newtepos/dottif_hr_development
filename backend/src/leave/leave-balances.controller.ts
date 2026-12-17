@@ -29,6 +29,14 @@ export class LeaveBalancesController {
     return { year, employees: await this.balances.overview(year) };
   }
 
+  /** Admin and CEO: one employee's approved leave in a year (default: this year). */
+  @Roles(Role.ADMIN, Role.CEO)
+  @Get('users/:userId/approved-leave')
+  async approvedLeave(@Param('userId', IdPipe) userId: number, @Query(new ZodValidationPipe(yearQuerySchema)) q: YearQuery) {
+    const year = q.year ?? this.balances.currentYear();
+    return { year, requests: await this.balances.approvedLeave(userId, year) };
+  }
+
   /** Admin: allocate a leave year for all active employees. Running it twice creates nothing new. */
   @Roles(Role.ADMIN)
   @Post('allocate')

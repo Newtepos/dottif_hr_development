@@ -159,6 +159,39 @@ export class LeaveBalanceService implements OnModuleInit, OnModuleDestroy {
     return users.map(({ entitlements, ...u }) => ({ ...u, balances: entitlements.map(toView) }));
   }
 
+  /**
+   * Approved leave of one employee that falls in `year` (all leave types, Shift Change Leave included).
+   * A request across 1 January is listed in both years; `daysInYear` is the part charged to `year`.
+   */
+  async approvedLeave(userId: number, year: number) {
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: {
+        userId,
+        status: 'APPROVED',
+        startDate: { lte: new Date(`${year}-12-31T00:00:00Z`) },
+        endDate: { gte: new Date(`${year}-01-01T00:00:00Z`) },
+      },
+      select: {
+        id: true,
+        startDate: true,
+        endDate: true,
+        startPortion: true,
+        endPortion: true,
+        totalDays: true,
+        hours: true,
+        leaveType: { select: { id: true, code: true, name: true, category: true } },
+        yearSplits: { where: { year }, select: { days: true } },
+      },
+      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ yearSplits, ...r }) => ({
+      ...r,
+      totalDays: Number(r.totalDays),
+      hours: r.hours === null ? null : Number(r.hours),
+      daysInYear: yearSplits.length ? Number(yearSplits[0].days) : Number(r.totalDays),
+    }));
+  }
+
   async transactions(entitlementId: number) {
     const rows = await this.prisma.balanceTransaction.findMany({
       where: { entitlementId },

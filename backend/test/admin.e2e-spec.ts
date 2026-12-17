@@ -47,6 +47,12 @@ describe('Dashboard, audit log and yearly reset (e2e)', () => {
     await ceo.get(`/api/leave-balances/${balance.id}/transactions`).expect(403);
     await ceo.post('/api/leave-balances/allocate').send({ year }).expect(403);
     await ceo.post(`/api/leave-balances/${balance.id}/adjust`).send({ days: 1, reason: 'Bonus day' }).expect(403);
+    // Approved leave per employee (Admin and CEO only)
+    const employee = overview.body.employees[0];
+    const approved = await ceo.get(`/api/leave-balances/users/${employee.id}/approved-leave?year=${year}`).expect(200);
+    expect(Array.isArray(approved.body.requests)).toBe(true);
+    await admin.get(`/api/leave-balances/users/${employee.id}/approved-leave`).expect(200);
+    await junior.get(`/api/leave-balances/users/${employee.id}/approved-leave`).expect(403);
     // Nothing else from the Admin menu
     await ceo.get('/api/users').expect(403);
     await ceo.get('/api/audit-logs').expect(403);

@@ -1,5 +1,5 @@
 import axiosInstance from '@/utils/axios';
-import type { Balance, DayPortion, Holiday, LeavePreview, LeaveRequest, LeaveType, RequestStatus } from '@/types/leave';
+import type { Balance, DayPortion, Holiday, LeaveCategory, LeavePreview, LeaveRequest, LeaveType, RequestStatus } from '@/types/leave';
 
 export type LeaveRequestFields = {
   leaveTypeId: number;
@@ -21,6 +21,20 @@ export type EmployeeBalances = {
   position: string | null;
   startDate: string;
   balances: Balance[];
+};
+
+/** An approved leave request as listed under an employee on Leave Balances (Admin and CEO). */
+export type ApprovedLeave = {
+  id: number;
+  startDate: string;
+  endDate: string;
+  startPortion: DayPortion;
+  endPortion: DayPortion;
+  totalDays: number;
+  hours: number | null;
+  /** Days charged to the year asked for (differs from totalDays only across 1 January). */
+  daysInYear: number;
+  leaveType: { id: number; code: string; name: string; category: LeaveCategory };
 };
 
 export type BalanceTransaction = {
@@ -60,6 +74,9 @@ export const leaveApi = {
   // Administrators
   overview: async (year: number) =>
     (await axiosInstance.get<{ year: number; employees: EmployeeBalances[] }>('/leave-balances', { params: { year } })).data,
+  approvedLeave: async (userId: number, year: number) =>
+    (await axiosInstance.get<{ year: number; requests: ApprovedLeave[] }>(`/leave-balances/users/${userId}/approved-leave`, { params: { year } }))
+      .data.requests,
   allocate: async (year: number) =>
     (await axiosInstance.post<{ created: number }>('/leave-balances/allocate', { year })).data,
   adjust: async (entitlementId: number, days: number, reason: string) =>

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { leaveApi, type EmployeeBalances } from '@/api/leave';
 import type { Balance } from '@/types/leave';
 import { apiErrorMessage } from '@/utils/auth';
-import { formatDateTime, formatDay, leaveTypeName } from '@/utils/format';
+import { formatDateTime, formatDay, formatDays, formatHours, formatRange, leaveTypeName } from '@/utils/format';
 import { formatYear, tOr, useT } from '@/i18n';
 import { useStore } from '@/store';
 
@@ -101,12 +102,58 @@ const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () =
   );
 };
 
+/** Expanded row: the employee's approved leave dates in the selected year (Admin and CEO). */
+const ApprovedLeaveRow = ({ userId, year, colSpan }: { userId: number; year: number; colSpan: number }) => {
+  const { t } = useT();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['approved-leave', userId, year],
+    queryFn: () => leaveApi.approvedLeave(userId, year),
+  });
+  return (
+    <tr className="bg-[#FBF9F5]">
+      <td colSpan={colSpan} className="px-4 pb-4 pt-1">
+        <div className="text-xs font-bold text-[#3F3A31] mb-2">{t('bal.approvedTitle', { year: formatYear(year) })}</div>
+        {isLoading && <div className="text-sm text-[#919191]">{t('common.loading')}</div>}
+        {error && <div className="text-sm text-red-700">{apiErrorMessage(error)}</div>}
+        {data && data.length === 0 && <div className="text-sm text-[#919191]">{t('bal.noApproved')}</div>}
+        {data && data.length > 0 && (
+          <div className="border border-[#F0ECE4] rounded-lg divide-y divide-[#F0ECE4] text-sm bg-white">
+            {data.map((r) => (
+              <div key={r.id} className="px-3 py-2 flex flex-wrap justify-between gap-x-4 gap-y-1">
+                <div>
+                  <span className="font-medium">{formatRange(r.startDate.slice(0, 10), r.endDate.slice(0, 10), r.startPortion, r.endPortion)}</span>
+                  <span className="text-[#59554D]"> · {leaveTypeName(r.leaveType)}</span>
+                </div>
+                <div className="text-[#59554D] whitespace-nowrap">
+                  {r.hours !== null ? formatHours(r.hours) : formatDays(r.daysInYear)}
+                  {r.hours === null && r.daysInYear !== r.totalDays && (
+                    <span className="text-xs text-[#919191]"> {t('bal.ofTotal', { total: formatDays(r.totalDays) })}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </td>
+    </tr>
+  );
+};
+
 const LeaveBalances = () => {
   const { t } = useT();
   const queryClient = useQueryClient();
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [selected, setSelected] = useState<Selected | null>(null);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const toggle = (id: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const COLS = TYPE_COLUMNS.length + 3;
   // Only admins can allocate or adjust; the CEO sees the same page read-only (the API enforces this too).
   const canEdit = useStore((s) => s.user?.role === 'ADMIN');
 
@@ -169,16 +216,20 @@ const LeaveBalances = () => {
                   {t(`bal.col.${c}`)}
                 </th>
               ))}
+              <th className="px-2 py-3 w-10">
+                <span className="sr-only">{t('bal.showApproved')}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-[#919191]">{t('common.loading')}</td>
+                <td colSpan={COLS} className="px-4 py-8 text-center text-[#919191]">{t('common.loading')}</td>
               </tr>
             )}
             {data?.employees.map((e) => (
-              <tr key={e.id} className="border-t border-[#F0ECE4]">
+              <Fragment key={e.id}>
+              <tr className="border-t border-[#F0ECE4]">
                 <td className="px-4 py-3">
                   <div className="font-medium">
                     {e.firstName} {e.lastName}
@@ -211,7 +262,20 @@ const LeaveBalances = () => {
                     </td>
                   );
                 })}
+                <td className="px-2 py-3 text-right">
+                  <button
+                    className="p-1 rounded hover:bg-[#F6F1E8] cursor-pointer text-[#59554D]"
+                    onClick={() => toggle(e.id)}
+                    aria-expanded={expanded.has(e.id)}
+                    aria-label={t('bal.showApproved')}
+                    title={t('bal.showApproved')}
+                  >
+                    {expanded.has(e.id) ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                  </button>
+                </td>
               </tr>
+              {expanded.has(e.id) && <ApprovedLeaveRow userId={e.id} year={year} colSpan={COLS} />}
+              </Fragment>
             ))}
           </tbody>
         </table>
