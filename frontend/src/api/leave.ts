@@ -21,6 +21,8 @@ export type EmployeeBalances = {
   position: string | null;
   startDate: string;
   balances: Balance[];
+  /** Shift Change Credit hours right now (credits are not yearly). */
+  shiftCredit: { availableHours: number; reservedHours: number; usedHours: number };
 };
 
 export type CalendarPerson = { id: number; firstName: string; lastName: string; position: string | null };
@@ -80,7 +82,8 @@ export const leaveApi = {
 
   // Administrators
   overview: async (year: number) =>
-    (await axiosInstance.get<{ year: number; employees: EmployeeBalances[] }>('/leave-balances', { params: { year } })).data,
+    (await axiosInstance.get<{ year: number; hoursPerDay: number; employees: EmployeeBalances[] }>('/leave-balances', { params: { year } }))
+      .data,
   approvedLeave: async (userId: number, year: number) =>
     (await axiosInstance.get<{ year: number; requests: ApprovedLeave[] }>(`/leave-balances/users/${userId}/approved-leave`, { params: { year } }))
       .data.requests,

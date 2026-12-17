@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -153,7 +153,7 @@ const LeaveBalances = () => {
       else next.add(id);
       return next;
     });
-  const COLS = TYPE_COLUMNS.length + 3;
+  const COLS = TYPE_COLUMNS.length + 4;
   // Only admins can allocate or adjust; the CEO sees the same page read-only (the API enforces this too).
   const canEdit = useStore((s) => s.user?.role === 'ADMIN');
 
@@ -216,6 +216,7 @@ const LeaveBalances = () => {
                   {t(`bal.col.${c}`)}
                 </th>
               ))}
+              <th className="px-4 py-3 font-semibold">{t('bal.col.SHIFT')}</th>
               <th className="px-2 py-3 w-10">
                 <span className="sr-only">{t('bal.showApproved')}</span>
               </th>
@@ -262,6 +263,14 @@ const LeaveBalances = () => {
                     </td>
                   );
                 })}
+                <td className="px-4 py-3">
+                  <span className="font-semibold">{formatHours(e.shiftCredit.availableHours)}</span>
+                  {(e.shiftCredit.reservedHours > 0 || e.shiftCredit.usedHours > 0) && (
+                    <div className="text-xs text-[#919191]">
+                      {t('bal.pendingUsed', { pending: e.shiftCredit.reservedHours, used: e.shiftCredit.usedHours })}
+                    </div>
+                  )}
+                </td>
                 <td className="px-2 py-3 text-right">
                   <button
                     className="p-1 rounded hover:bg-[#F6F1E8] cursor-pointer text-[#59554D]"
@@ -270,7 +279,7 @@ const LeaveBalances = () => {
                     aria-label={t('bal.showApproved')}
                     title={t('bal.showApproved')}
                   >
-                    {expanded.has(e.id) ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    {expanded.has(e.id) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
                 </td>
               </tr>

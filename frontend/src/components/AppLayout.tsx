@@ -9,6 +9,7 @@ import { useT, type TranslationKey } from '@/i18n';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { cn } from '@/lib/utils';
 import logo from '../assets/logo.png';
+import pageBackground from '../assets/login-background.png';
 
 type NavItem = { to: string; label: TranslationKey; roles?: Role[] };
 
@@ -132,7 +133,11 @@ const AppLayout = () => {
           </nav>
         )}
       </header>
-      <main className="flex-1 flex flex-col">
+      {/* Same background on every page as the Login and Request Leave pages. */}
+      <main
+        className="flex-1 flex flex-col bg-cover bg-center bg-no-repeat bg-fixed"
+        style={{ backgroundImage: `url(${pageBackground})` }}
+      >
         <Outlet />
       </main>
     </div>

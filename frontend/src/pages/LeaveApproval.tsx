@@ -325,7 +325,7 @@ const LeaveApproval = () => {
   const count = (data?.leave.length ?? 0) + (data?.shift.length ?? 0);
 
   return (
-    <div className="flex-1 bg-[#F6F1E8] px-4 py-6 md:px-8 lg:px-[84px] md:py-[48px]">
+    <div className="flex-1 px-4 py-6 md:px-8 lg:px-[84px] md:py-[48px]">
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h1 className="text-2xl font-bold text-[#2F2F2F]">

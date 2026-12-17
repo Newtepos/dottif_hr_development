@@ -5,6 +5,7 @@ import { CurrentUser, Roles } from '../auth/decorators.js';
 import { IdPipe } from '../common/id.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { Role } from '../generated/prisma/enums.js';
+import { ShiftCreditService } from '../shift/shift-credit.service.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
 import { type AdjustInput, adjustSchema, yearQuerySchema } from './leave.schemas.js';
 
@@ -12,7 +13,10 @@ type YearQuery = z.infer<typeof yearQuerySchema>;
 
 @Controller('leave-balances')
 export class LeaveBalancesController {
-  constructor(private readonly balances: LeaveBalanceService) {}
+  constructor(
+    private readonly balances: LeaveBalanceService,
+    private readonly credits: ShiftCreditService,
+  ) {}
 
   /** The signed-in user's balances for a year (default: this year). */
   @Get('me')
@@ -26,7 +30,24 @@ export class LeaveBalancesController {
   @Get()
   async overview(@Query(new ZodValidationPipe(yearQuerySchema)) q: YearQuery) {
     const year = q.year ?? this.balances.currentYear();
-    return { year, employees: await this.balances.overview(year) };
+    const [employees, credits] = await Promise.all([this.balances.overview(year), this.credits.overview()]);
+    // Shift Change Credits are not yearly: each row carries the hours that can be used right now.
+    const byUser = new Map(credits.map((c) => [c.id, c]));
+    return {
+      year,
+      hoursPerDay: this.credits.hoursPerDay,
+      employees: employees.map((e) => {
+        const c = byUser.get(e.id);
+        return {
+          ...e,
+          shiftCredit: {
+            availableHours: c?.availableHours ?? 0,
+            reservedHours: c?.reservedHours ?? 0,
+            usedHours: c?.usedHours ?? 0,
+          },
+        };
+      }),
+    };
   }
 
   /** Admin and CEO: one employee's approved leave in a year (default: this year). */

@@ -352,6 +352,7 @@ export const en = {
   'bal.col.ANNUAL': 'Annual',
   'bal.col.BUSINESS': 'Business',
   'bal.col.MEDICAL': 'Medical',
+  'bal.col.SHIFT': 'Shift Change Credit',
   'bal.pendingUsed': '{pending} pending · {used} used',
   'bal.summary': 'Allocated {allocated} · Pending {pending} · Used {used} · Available',
   'bal.adjustLabel': 'Adjust allocation (days, e.g. 1, 0.5 or -1)',

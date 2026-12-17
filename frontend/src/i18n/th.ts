@@ -350,6 +350,7 @@ export const th: Record<TranslationKey, string> = {
   'bal.col.ANNUAL': 'พักร้อน',
   'bal.col.BUSINESS': 'ลากิจ',
   'bal.col.MEDICAL': 'ลาป่วย',
+  'bal.col.SHIFT': 'เครดิตชดเชย',
   'bal.pendingUsed': 'รออนุมัติ {pending} · ใช้แล้ว {used}',
   'bal.summary': 'ได้รับ {allocated} · รออนุมัติ {pending} · ใช้แล้ว {used} · คงเหลือ',
   'bal.adjustLabel': 'ปรับจำนวนวันที่ได้รับ (วัน เช่น 1, 0.5 หรือ -1)',
