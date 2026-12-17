@@ -339,7 +339,7 @@ export const en = {
   'bal.title': 'Leave Balances',
   'bal.intro': 'Available / allocated days per employee. Click a balance to adjust it or see its history.',
   'bal.allocate': 'Allocate {year}',
-  'bal.introView': 'Available / allocated days per employee. Click a balance to see its history. View only.',
+  'bal.introView': 'Available / allocated days per employee. View only.',
   'bal.allHave': 'All active employees already have {year} balances.',
   'bal.created': 'Created {n} balance(s) for {year}.',
   'bal.col.ANNUAL': 'Annual',

@@ -16,8 +16,7 @@ const TYPE_COLUMNS = ['ANNUAL', 'BUSINESS', 'MEDICAL'] as const;
 
 type Selected = { employee: EmployeeBalances; balance: Balance };
 
-/** Balance history, plus the adjust form unless `readOnly` (CEO: view only). */
-const AdjustDialog = ({ selected, onClose, readOnly }: { selected: Selected; onClose: () => void; readOnly: boolean }) => {
+const AdjustDialog = ({ selected, onClose }: { selected: Selected; onClose: () => void }) => {
   const { t } = useT();
   const queryClient = useQueryClient();
   const [days, setDays] = useState('');
@@ -53,13 +52,6 @@ const AdjustDialog = ({ selected, onClose, readOnly }: { selected: Selected; onC
           <b>{balance.availableDays}</b>
         </p>
 
-        {readOnly ? (
-          <div className="flex justify-end mt-5">
-            <Button variant="outline" onClick={onClose}>
-              {t('common.close')}
-            </Button>
-          </div>
-        ) : (
         <div className="grid gap-3 mt-5">
           <div className="grid gap-1.5">
             <Label className="text-xs font-bold">{t('bal.adjustLabel')}</Label>
@@ -80,7 +72,6 @@ const AdjustDialog = ({ selected, onClose, readOnly }: { selected: Selected; onC
             </Button>
           </div>
         </div>
-        )}
 
         <h3 className="text-sm font-bold text-[#2F2F2F] mt-6">{t('common.history')}</h3>
         <div className="mt-2 border border-[#F0ECE4] rounded-lg divide-y divide-[#F0ECE4] text-sm">
@@ -200,9 +191,11 @@ const LeaveBalances = () => {
                   return (
                     <td key={c} className="px-4 py-3">
                       {b ? (
+                        // CEO (view only): plain numbers, nothing to click.
                         <button
-                          className="text-left hover:underline cursor-pointer"
-                          onClick={() => setSelected({ employee: e, balance: b })}
+                          className={canEdit ? 'text-left hover:underline cursor-pointer' : 'text-left cursor-default'}
+                          onClick={canEdit ? () => setSelected({ employee: e, balance: b }) : undefined}
+                          disabled={!canEdit}
                         >
                           <span className="font-semibold">{b.availableDays}</span>
                           <span className="text-[#919191]"> / {b.allocatedDays}</span>
@@ -224,7 +217,7 @@ const LeaveBalances = () => {
         </table>
       </div>
 
-      {selected && (
+      {selected && canEdit && (
         <AdjustDialog
           selected={{
             employee: selected.employee,
@@ -235,7 +228,6 @@ const LeaveBalances = () => {
                 ?.balances.find((b) => b.id === selected.balance.id) ?? selected.balance,
           }}
           onClose={() => setSelected(null)}
-          readOnly={!canEdit}
         />
       )}
     </div>

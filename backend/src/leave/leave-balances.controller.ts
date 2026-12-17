@@ -37,8 +37,7 @@ export class LeaveBalancesController {
     return this.balances.allocateYearForAll(body.year);
   }
 
-  /** Admin and CEO (view only): a balance's history. */
-  @Roles(Role.ADMIN, Role.CEO)
+  @Roles(Role.ADMIN)
   @Get(':id/transactions')
   async transactions(@Param('id', IdPipe) id: number) {
     return { transactions: await this.balances.transactions(id) };

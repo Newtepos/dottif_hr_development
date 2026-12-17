@@ -38,13 +38,13 @@ describe('Dashboard, audit log and yearly reset (e2e)', () => {
     expect(sup.body.team.pendingApprovals).toBeGreaterThan(0);
   });
 
-  it('CEO views every leave balance and its history, but cannot allocate or adjust', async () => {
+  it('CEO views every leave balance, but cannot open its history, allocate or adjust', async () => {
     const ceo = await loginAs(app, 'ceo@dottif.local');
     const year = new Date().getFullYear();
     const overview = await ceo.get(`/api/leave-balances?year=${year}`).expect(200);
     expect(overview.body.employees.length).toBeGreaterThan(0);
     const balance = overview.body.employees.flatMap((e: { balances: { id: number }[] }) => e.balances)[0];
-    await ceo.get(`/api/leave-balances/${balance.id}/transactions`).expect(200);
+    await ceo.get(`/api/leave-balances/${balance.id}/transactions`).expect(403);
     await ceo.post('/api/leave-balances/allocate').send({ year }).expect(403);
     await ceo.post(`/api/leave-balances/${balance.id}/adjust`).send({ days: 1, reason: 'Bonus day' }).expect(403);
     // Nothing else from the Admin menu
